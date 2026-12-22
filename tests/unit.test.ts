@@ -22,13 +22,18 @@ afterEach(() => {
   else process.env.TELEGRAM_ALLOWED_HANDLES = ORIG_ALLOWED;
 });
 
-function makeMockTelegram() {
+function makeMockTelegram(groupMembers: Record<string, string> = {}) {
   const sent: Array<{ chatId: number; text: string; markup?: InlineKeyboardMarkup }> = [];
   const edited: Array<{ chatId: number; messageId: number; text: string }> = [];
+  const deleted: Array<{ chatId: number; messageId: number }> = [];
   const callbackAnswers: Array<{ id: string; text?: string }> = [];
   const api: TelegramApi = {
     async getMe() {
       return { id: 999, is_bot: true, first_name: "TricountBot", username: "harbin_tricount_bot" };
+    },
+    async getChatMember(chatId, userId) {
+      const status = groupMembers[`${chatId}:${userId}`];
+      return status ? { status } : null;
     },
     async sendMessage(chatId, htmlText, options) {
       sent.push({ chatId, text: htmlText, markup: options?.replyMarkup });
@@ -42,6 +47,10 @@ function makeMockTelegram() {
     async editMessageText(chatId, messageId, htmlText) {
       edited.push({ chatId, messageId, text: htmlText });
     },
+    async deleteMessage(chatId, messageId) {
+      deleted.push({ chatId, messageId });
+      return true;
+    },
     async answerCallbackQuery(id, text) {
       callbackAnswers.push({ id, text });
     },
@@ -49,7 +58,7 @@ function makeMockTelegram() {
       return { buffer: Buffer.from("fake-receipt-jpeg"), mimeType: "image/jpeg" };
     },
   };
-  return { api, sent, edited, callbackAnswers };
+  return { api, sent, edited, deleted, callbackAnswers };
 }
 
 describe("Tricount math & parsing helpers", () => {
@@ -709,5 +718,301 @@ describe("Fast-path /add <transaction_name> <amount> vs AI fallback", () => {
     expect(sent[sent.length - 1].text).not.toContain("Joey:");
   });
 });
+
+describe("/map batch mapping & group co-membership authorization", () => {
+  const members = ["Pei Ming", "Wei Khiang", "Shuoan", "Keith", "Joey"];
+
+  it("allows one person to batch-map everyone with /map and lets group friends use /add without being in TELEGRAM_ALLOWED_HANDLES", async () => {
+    // Only Shuoan is in TELEGRAM_ALLOWED_HANDLES!
+    process.env.TELEGRAM_ALLOWED_HANDLES = "@leeshuoan";
+
+    const store = createMemoryStore();
+    // Shuoan (id 42) is a member of group -1001, NOT a member of group -9999
+    const { api, sent, edited } = makeMockTelegram({
+      "-1001:42": "member",
+      "-9999:42": "left",
+    });
+
+    const harbinGroup: TricountGroup = {
+      key: "tHarbinMap1234",
+      id: 505,
+      title: "Harbin’27",
+      description: null,
+      currency: "SGD",
+      members,
+      memberUuids: {
+        "Pei Ming": "u1",
+        "Wei Khiang": "u2",
+        Shuoan: "u3",
+        Keith: "u4",
+        Joey: "u5",
+      },
+      entries: [],
+    };
+
+    const createExpenseMock = vi.fn(async () => 9001);
+    const tricount = {
+      getTricount: vi.fn(async () => harbinGroup),
+      createExpense: createExpenseMock,
+      createReimbursement: vi.fn(),
+      deleteEntry: vi.fn(),
+    } as unknown as TricountClient;
+
+    const parseMock = vi.fn();
+    const bot = new TricountBot({
+      telegram: api,
+      tricount,
+      parser: { parse: parseMock },
+      store,
+    });
+
+    // 1. Shuoan DMs bot once -> bot records Shuoan's numeric ID (42)
+    await bot.handleUpdate({
+      update_id: 1,
+      message: {
+        message_id: 1,
+        chat: { id: 42, type: "private" },
+        from: { id: 42, first_name: "Shuoan", username: "leeshuoan" },
+        date: 1,
+        text: "/help",
+      },
+    });
+    expect(await store.getKnownAllowedUserIds()).toEqual([42]);
+
+    // 2. Keith (NOT in TELEGRAM_ALLOWED_HANDLES) tries to DM the bot -> BLOCKED
+    await bot.handleUpdate({
+      update_id: 2,
+      message: {
+        message_id: 2,
+        chat: { id: 77, type: "private" },
+        from: { id: 77, first_name: "K", username: "keith_handle" },
+        date: 2,
+        text: "/help",
+      },
+    });
+    expect(sent[sent.length - 1].text).toContain("Access Restricted");
+
+    // 3. Keith tries in a random group (-9999) WITHOUT Shuoan -> BLOCKED
+    await bot.handleUpdate({
+      update_id: 3,
+      message: {
+        message_id: 3,
+        chat: { id: -9999, type: "supergroup" },
+        from: { id: 77, first_name: "K", username: "keith_handle" },
+        date: 3,
+        text: "/help",
+      },
+    });
+    expect(sent[sent.length - 1].text).toContain("Access Restricted");
+
+    // 4. In Harbin'27 (-1001, where Shuoan IS a member), Keith runs /settricount BEFORE Shuoan even speaks -> ALLOWED via getChatMember!
+    await bot.handleUpdate({
+      update_id: 4,
+      message: {
+        message_id: 4,
+        chat: { id: -1001, type: "supergroup" },
+        from: { id: 77, first_name: "K", username: "keith_handle" },
+        date: 4,
+        text: "/settricount https://tricount.com/tHarbinMap1234",
+      },
+    });
+    expect(sent[sent.length - 1].text).toContain("Linked this chat to <b>Harbin’27</b>");
+
+    // 5. Shuoan batch-maps everyone in ONE `/map` command (multi-line) + sets custom FX rate
+    await bot.handleUpdate({
+      update_id: 5,
+      message: {
+        message_id: 5,
+        chat: { id: -1001, type: "supergroup" },
+        from: { id: 42, first_name: "Shuoan", username: "leeshuoan" },
+        date: 5,
+        text: "/map\n@leeshuoan Shuoan\n@keith_handle Keith\n@wk_sg Wei Khiang",
+      },
+    });
+    expect(sent[sent.length - 1].text).toContain("Updated mappings");
+    expect(sent[sent.length - 1].text).toContain("@keith_handle");
+    expect(sent[sent.length - 1].text).toContain("Wei Khiang");
+
+    await bot.handleUpdate({
+      update_id: 6,
+      message: {
+        message_id: 6,
+        chat: { id: -1001, type: "supergroup" },
+        from: { id: 42, first_name: "Shuoan", username: "leeshuoan" },
+        date: 6,
+        text: "/setrate 0.2",
+      },
+    });
+
+    // 6. Now Keith (display name "K", mapped via @keith_handle) runs `/add taxi 100` -> skips AI, resolves Keith as payer!
+    await bot.handleUpdate({
+      update_id: 7,
+      message: {
+        message_id: 7,
+        chat: { id: -1001, type: "supergroup" },
+        from: { id: 77, first_name: "K", username: "keith_handle" },
+        date: 7,
+        text: "/add taxi 100",
+      },
+    });
+    expect(parseMock).not.toHaveBeenCalled();
+    const preview = sent[sent.length - 1];
+    expect(preview.text).toContain("Paid by: <b>Keith</b>");
+    expect(preview.text).toContain("CNY 100.00");
+
+    // 7. Keith taps Confirm -> ALLOWED in authorized group and saves to Tricount!
+    const confirmData = preview.markup!.inline_keyboard[0][0].callback_data!;
+    await bot.handleUpdate({
+      update_id: 8,
+      callback_query: {
+        id: "cb-keith",
+        from: { id: 77, first_name: "K", username: "keith_handle" },
+        data: confirmData,
+        message: { message_id: sent.length, chat: { id: -1001, type: "supergroup" }, date: 8 },
+      },
+    });
+    expect(createExpenseMock).toHaveBeenCalledWith(
+      expect.objectContaining({ paidBy: "Keith", description: "taxi", inputAmount: 100 })
+    );
+    expect(edited[0].text).toContain("Saved to Tricount!");
+
+    // 8. Replying to a user without a @username with `/map Joey` maps them by numeric ID!
+    await bot.handleUpdate({
+      update_id: 9,
+      message: {
+        message_id: 9,
+        chat: { id: -1001, type: "supergroup" },
+        from: { id: 42, first_name: "Shuoan", username: "leeshuoan" },
+        date: 9,
+        text: "/map Joey",
+        reply_to_message: {
+          message_id: 8,
+          chat: { id: -1001, type: "supergroup" },
+          from: { id: 888, first_name: "J" },
+          date: 8,
+          text: "hello",
+        },
+      },
+    });
+    const cfg = await store.getChatConfig(-1001);
+    expect(cfg.memberMap["888"]).toBe("Joey");
+  });
+
+  it("auto-deletes both the bot saved/cancelled message and the user's /add message in groups, but keeps DM messages", async () => {
+    process.env.TELEGRAM_ALLOWED_HANDLES = "@leeshuoan";
+    const store = createMemoryStore();
+    const { api, sent, deleted } = makeMockTelegram({ "-1001:42": "member" });
+    const bgTasks: Promise<unknown>[] = [];
+
+    const group: TricountGroup = {
+      key: "tCleanup123456",
+      id: 606,
+      title: "Harbin’27",
+      description: null,
+      currency: "SGD",
+      members,
+      memberUuids: {
+        "Pei Ming": "u1",
+        "Wei Khiang": "u2",
+        Shuoan: "u3",
+        Keith: "u4",
+        Joey: "u5",
+      },
+      entries: [],
+    };
+
+    const tricount = {
+      getTricount: vi.fn(async () => group),
+      createExpense: vi.fn(async () => 4321),
+      createReimbursement: vi.fn(),
+      deleteEntry: vi.fn(),
+    } as unknown as TricountClient;
+
+    const bot = new TricountBot({
+      telegram: api,
+      tricount,
+      parser: { parse: vi.fn() },
+      store,
+      groupAutoDeleteDelayMs: 0,
+      scheduleBackground: (t) => bgTasks.push(t),
+    });
+
+    await store.saveChatConfig(-1001, {
+      tricountKey: "tCleanup123456",
+      tricountTitle: "Harbin’27",
+      tricountCurrency: "SGD",
+      defaultInputCurrency: "CNY",
+      customRates: { "CNY->SGD": 0.2 },
+      memberMap: {},
+    });
+
+    // User sends `/add hotpot 100` (message_id: 500) in group -> bot replies with preview (message_id: 1)
+    await bot.handleUpdate({
+      update_id: 100,
+      message: {
+        message_id: 500,
+        chat: { id: -1001, type: "supergroup" },
+        from: { id: 42, first_name: "Shuoan", username: "leeshuoan" },
+        date: 100,
+        text: "/add hotpot 100",
+      },
+    });
+    const confirmData = sent[sent.length - 1].markup!.inline_keyboard[0][0].callback_data!;
+
+    // Confirm -> schedules deletion of both bot message (1) and user /add message (500)
+    await bot.handleUpdate({
+      update_id: 101,
+      callback_query: {
+        id: "cb-clean",
+        from: { id: 42, first_name: "Shuoan", username: "leeshuoan" },
+        data: confirmData,
+        message: { message_id: 1, chat: { id: -1001, type: "supergroup" }, date: 101 },
+      },
+    });
+
+    await Promise.all(bgTasks);
+    expect(deleted).toEqual(
+      expect.arrayContaining([
+        { chatId: -1001, messageId: 1 },
+        { chatId: -1001, messageId: 500 },
+      ])
+    );
+
+    // DM should NOT schedule auto-deletion
+    const deletedCountBeforeDm = deleted.length;
+    await store.saveChatConfig(42, {
+      tricountKey: "tCleanup123456",
+      tricountTitle: "Harbin’27",
+      tricountCurrency: "SGD",
+      defaultInputCurrency: "CNY",
+      customRates: { "CNY->SGD": 0.2 },
+      memberMap: {},
+    });
+    await bot.handleUpdate({
+      update_id: 102,
+      message: {
+        message_id: 600,
+        chat: { id: 42, type: "private" },
+        from: { id: 42, first_name: "Shuoan", username: "leeshuoan" },
+        date: 102,
+        text: "/add coffee 25",
+      },
+    });
+    const dmConfirm = sent[sent.length - 1].markup!.inline_keyboard[0][0].callback_data!;
+    await bot.handleUpdate({
+      update_id: 103,
+      callback_query: {
+        id: "cb-dm",
+        from: { id: 42, first_name: "Shuoan", username: "leeshuoan" },
+        data: dmConfirm,
+        message: { message_id: 2, chat: { id: 42, type: "private" }, date: 103 },
+      },
+    });
+    await Promise.all(bgTasks);
+    expect(deleted.length).toBe(deletedCountBeforeDm);
+  });
+});
+
+
 
 

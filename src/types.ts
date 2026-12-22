@@ -12,8 +12,12 @@ export interface ChatConfig {
   defaultInputCurrency: string;
   /** Custom exchange rates keyed by `${FROM}->${TO}`, e.g. "CNY->SGD": 0.185 */
   customRates: Record<string, number>;
-  /** Telegram numeric user ID (as string) -> Tricount member display name */
+  /** Telegram numeric user ID (e.g. "42") or lowercase "@handle" -> Tricount member display name */
   memberMap: Record<string, string>;
+  /** Numeric Telegram ID of an allowed user verified to be in this group chat */
+  authorizedByUserId?: number;
+  /** Epoch ms when group membership of authorizedByUserId was last verified */
+  authorizedCheckedAt?: number;
 }
 
 export interface LinkedChatSummary {
@@ -101,6 +105,7 @@ export interface ExpenseDraft {
   id: string;
   kind: "expense" | "reimbursement" | "delete";
   chatId: number;
+  sourceMessageId?: number;
   createdByTelegramId: number;
   tricountKey: string;
   tricountTitle: string;

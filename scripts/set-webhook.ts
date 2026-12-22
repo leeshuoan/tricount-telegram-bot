@@ -63,6 +63,7 @@ async function main() {
       { command: "setrate", description: "Set a custom FX rate (or 'auto' for live FX)" },
       { command: "setcurrency", description: "Set default input currency (default: CNY)" },
       { command: "iam", description: "Link your Telegram user to a Tricount member" },
+      { command: "map", description: "Map @handles to Tricount members (one or all at once)" },
       { command: "help", description: "Show current settings and commands" },
     ],
   });

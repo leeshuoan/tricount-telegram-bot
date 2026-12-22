@@ -13,10 +13,12 @@ const DEFAULT_INPUT_CURRENCY = (process.env.DEFAULT_INPUT_CURRENCY || "CNY").toU
 const DRAFT_TTL_SECONDS = 30 * 60; // 30 minutes
 const LOCAL_STORE_PATH = join(tmpdir(), "tricount-telegram-bot-store.json");
 const LINKED_CHATS_KEY = "tricount:linked_chats";
+const ALLOWED_USER_IDS_KEY = "tricount:allowed_user_ids";
 
 interface LocalStoreData {
   chats: Record<string, ChatConfig>;
   drafts: Record<string, { value: ExpenseDraft; expiresAt: number }>;
+  allowedUserIds: number[];
   session?: TricountSession;
 }
 
@@ -31,6 +33,9 @@ export interface Store {
   deleteDraft(id: string): Promise<void>;
   getTricountSession(): Promise<TricountSession | null>;
   saveTricountSession(session: TricountSession): Promise<void>;
+  /** Records numeric Telegram IDs seen for explicitly allowed users (used for group membership checks). */
+  recordAllowedUserId(userId: number): Promise<void>;
+  getKnownAllowedUserIds(): Promise<number[]>;
 }
 
 export function defaultChatConfig(): ChatConfig {
@@ -120,6 +125,16 @@ class UpstashStore implements Store {
   async saveTricountSession(session: TricountSession): Promise<void> {
     await this.redis.set("tricount:session", session);
   }
+
+  async recordAllowedUserId(userId: number): Promise<void> {
+    if (!Number.isFinite(userId)) return;
+    await this.redis.sadd(ALLOWED_USER_IDS_KEY, String(userId));
+  }
+
+  async getKnownAllowedUserIds(): Promise<number[]> {
+    const members = await this.redis.smembers<string[]>(ALLOWED_USER_IDS_KEY);
+    return (members ?? []).map((m) => Number(m)).filter((n) => Number.isFinite(n));
+  }
 }
 
 class LocalTmpStore implements Store {
@@ -137,13 +152,14 @@ class LocalTmpStore implements Store {
         return {
           chats: parsed.chats ?? {},
           drafts: parsed.drafts ?? {},
+          allowedUserIds: parsed.allowedUserIds ?? [],
           session: parsed.session,
         };
       }
     } catch {
       // Ignore corrupt tmp file and start fresh.
     }
-    return { chats: {}, drafts: {} };
+    return { chats: {}, drafts: {}, allowedUserIds: [] };
   }
 
   private write(data: LocalStoreData): void {
@@ -223,14 +239,27 @@ class LocalTmpStore implements Store {
     data.session = session;
     this.write(data);
   }
+
+  async recordAllowedUserId(userId: number): Promise<void> {
+    if (!Number.isFinite(userId)) return;
+    const data = this.read();
+    if (!data.allowedUserIds.includes(userId)) {
+      data.allowedUserIds.push(userId);
+      this.write(data);
+    }
+  }
+
+  async getKnownAllowedUserIds(): Promise<number[]> {
+    return this.read().allowedUserIds;
+  }
 }
 
 let cachedStore: Store | null = null;
 
 export function getStore(): Store {
   if (cachedStore) return cachedStore;
-  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+  const url = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "").trim();
+  const token = (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || "").trim();
   if (url && token) {
     cachedStore = new UpstashStore(url, token);
   } else {
@@ -242,6 +271,7 @@ export function getStore(): Store {
 export function createMemoryStore(): Store {
   const chats = new Map<number, ChatConfig>();
   const drafts = new Map<string, ExpenseDraft>();
+  const allowedIds = new Set<number>();
   let session: TricountSession | null = null;
 
   return {
@@ -292,6 +322,12 @@ export function createMemoryStore(): Store {
     },
     async saveTricountSession(s) {
       session = s;
+    },
+    async recordAllowedUserId(userId) {
+      if (Number.isFinite(userId)) allowedIds.add(userId);
+    },
+    async getKnownAllowedUserIds() {
+      return [...allowedIds];
     },
   };
 }

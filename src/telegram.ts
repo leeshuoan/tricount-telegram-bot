@@ -55,6 +55,19 @@ export interface InlineKeyboardMarkup {
   inline_keyboard: InlineKeyboardButton[][];
 }
 
+export interface TelegramChatMember {
+  status: "creator" | "administrator" | "member" | "restricted" | "left" | "kicked" | string;
+  is_member?: boolean;
+}
+
+export function isActiveChatMember(member: TelegramChatMember | null): boolean {
+  if (!member) return false;
+  if (member.status === "creator" || member.status === "administrator" || member.status === "member") {
+    return true;
+  }
+  return member.status === "restricted" && member.is_member === true;
+}
+
 export interface TelegramApi {
   sendMessage(
     chatId: number,
@@ -70,9 +83,11 @@ export interface TelegramApi {
     htmlText: string,
     replyMarkup?: InlineKeyboardMarkup
   ): Promise<void>;
+  deleteMessage(chatId: number, messageId: number): Promise<boolean>;
   answerCallbackQuery(callbackQueryId: string, text?: string): Promise<void>;
   downloadPhoto(fileId: string): Promise<{ buffer: Buffer; mimeType: string }>;
   getMe(): Promise<TelegramUser>;
+  getChatMember(chatId: number, userId: number): Promise<TelegramChatMember | null>;
 }
 
 export function escapeHtml(input: string): string {
@@ -112,6 +127,29 @@ export class TelegramClient implements TelegramApi {
     if (this.meCache) return this.meCache;
     this.meCache = await this.call<TelegramUser>("getMe", {});
     return this.meCache;
+  }
+
+  async getChatMember(chatId: number, userId: number): Promise<TelegramChatMember | null> {
+    try {
+      return await this.call<TelegramChatMember>("getChatMember", {
+        chat_id: chatId,
+        user_id: userId,
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  async deleteMessage(chatId: number, messageId: number): Promise<boolean> {
+    try {
+      await this.call("deleteMessage", {
+        chat_id: chatId,
+        message_id: messageId,
+      });
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async sendMessage(

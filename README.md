@@ -7,8 +7,8 @@ A free, serverless Telegram bot deployed on **Vercel Hobby** that logs expenses 
 - **Defaults to `CNY` unless specified otherwise:** Automatically converts `CNY` (or any foreign currency) into your Tricount's base currency (e.g., `SGD`) and stores both `amount_local` (`CNY`), `amount` (`SGD`), and `exchange_rate` natively in Tricount.
 - **Custom exchange rates:** Run `/setrate 0.185` or `/setrate 1 SGD = 5.40 CNY` per chat—or `/setrate auto` to use live FX rates.
 - **One-tap receipt photo OCR:** Send a photo of a receipt (Chinese or English) with just `/add` as the caption—it automatically assumes **you paid** and **divides the total equally among everyone in the group** unless you specify otherwise.
-- **Strict env-only Telegram user whitelist:** Fail-closed via `TELEGRAM_ALLOWED_HANDLES` in Vercel environment variables—only listed `@handles` or numeric Telegram IDs can use the bot or Mini App.
-- **Safe write previews:** Always shows a preview with **`✅ Confirm`** / **`❌ Cancel`** buttons before writing or deleting anything.
+- **Strict env-only whitelist + group sharing:** Controlled via `TELEGRAM_ALLOWED_HANDLES` in Vercel env—allowed users work everywhere (DMs & groups), and anyone sharing a Telegram group with an allowed user can automatically use the bot and Mini App inside that group.
+- **Safe write previews & group auto-cleanup:** Always shows a preview with **`✅ Confirm`** / **`❌ Cancel`** buttons before writing or deleting anything. In group chats, both the user's command message and the bot's saved/cancelled message auto-delete 20 seconds later (make the bot a Group Admin with **Delete messages** permission so it can delete users' messages too).
 
 ---
 
@@ -19,9 +19,10 @@ A free, serverless Telegram bot deployed on **Vercel Hobby** that logs expenses 
 | `/app` *(or `/ui`)* | Open the embedded Tricount Mini App UI inside Telegram |
 | `/settricount <link>` | Link a Tricount invite URL (or key) to this Telegram chat |
 | `/iam <name>` | Link your Telegram account to your Tricount member name (so `"I paid"` and photo `/add` work) |
+| `/map [@user Name ...]` | Map one or all group members at once (multi-line, comma-separated, or reply to a message with `/map Name`) |
 | `/setrate <rate>` | Set a custom FX rate (e.g. `/setrate 0.185`, `/setrate 1 SGD = 5.40 CNY`, or `/setrate auto`) |
 | `/setcurrency <CODE>` | Change default input currency for this chat (defaults to `CNY`) |
-| `/add [text]` | Log an expense—or send a receipt photo with caption `/add` (defaults to you as payer, split equally across all members) |
+| `/add [text]` | Quick add (`/add hotpot 240`, skips AI), natural language, or receipt photo with caption `/add` |
 | `/reimburse <text>` | Record a repayment between two members |
 | `/balances` | View group balances and suggested settle-up transfers |
 | `/recent [n]` | Show the latest transactions and their entry IDs |

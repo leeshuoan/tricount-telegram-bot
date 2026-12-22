@@ -1,3 +1,4 @@
+import { waitUntil } from "@vercel/functions";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { getAllowedChatIdsFromEnv, TricountBot } from "../src/bot.js";
 import { GeminiTransactionParser } from "../src/gemini.js";
@@ -19,6 +20,7 @@ function createBot(): TricountBot {
     parser,
     store,
     allowedChatIds: getAllowedChatIdsFromEnv(),
+    scheduleBackground: (task) => waitUntil(task),
   });
 }
 

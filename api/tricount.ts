@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { resolveSenderMember } from "../src/bot.js";
 import { resolveExchangeRate } from "../src/fx.js";
 import { defaultChatConfig, getStore } from "../src/store.js";
+import { isActiveChatMember, TelegramClient } from "../src/telegram.js";
 import {
   computeBalances,
   computeSettlements,
@@ -12,7 +13,8 @@ import {
   TricountClient,
 } from "../src/tricount.js";
 import type { ChatConfig } from "../src/types.js";
-import { authenticateWebAppRequest, parseStartParam } from "../src/webapp-auth.js";
+import { parseStartParam, verifyWebAppSignature } from "../src/webapp-auth.js";
+import { isGroupAuthorized } from "../src/whitelist.js";
 
 function firstString(val: string | string[] | undefined): string | undefined {
   return Array.isArray(val) ? val[0] : val;
@@ -33,6 +35,7 @@ async function resolveTarget(
     chatIdParam?: string | number;
     keyParam?: string;
     startParam?: string;
+    allowFallbackToAnyLinked: boolean;
   }
 ): Promise<{ chatId: number | null; config: ChatConfig; tricountKey: string | null }> {
   const fromStart = parseStartParam(params.startParam);
@@ -59,47 +62,99 @@ async function resolveTarget(
     return { chatId: null, config: defaultChatConfig(), tricountKey: key };
   }
 
-  const linked = await store.listLinkedChats();
-  if (linked.length > 0) {
-    const first = linked[0];
-    const config = await store.getChatConfig(first.chatId);
-    return { chatId: first.chatId, config, tricountKey: first.tricountKey };
+  if (params.allowFallbackToAnyLinked) {
+    const linked = await store.listLinkedChats();
+    if (linked.length > 0) {
+      const first = linked[0];
+      const config = await store.getChatConfig(first.chatId);
+      return { chatId: first.chatId, config, tricountKey: first.tricountKey };
+    }
+    const fallback = defaultChatConfig();
+    return { chatId: null, config: fallback, tricountKey: fallback.tricountKey ?? null };
   }
 
-  const fallback = defaultChatConfig();
-  return { chatId: null, config: fallback, tricountKey: fallback.tricountKey ?? null };
+  return { chatId: null, config: defaultChatConfig(), tricountKey: null };
+}
+
+async function authorizeGroupMemberForWebApp(
+  chatId: number | null,
+  viewerUserId: number,
+  telegram: TelegramClient,
+  store: ReturnType<typeof getStore>
+): Promise<boolean> {
+  // Telegram group/supergroup chat IDs are negative
+  if (chatId === null || chatId >= 0) return false;
+  const groupOk = await isGroupAuthorized(chatId, telegram, store);
+  if (!groupOk) return false;
+  const membership = await telegram.getChatMember(chatId, viewerUserId);
+  return isActiveChatMember(membership);
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader("Cache-Control", "no-store");
 
   const initDataHeader = firstString(req.headers["x-telegram-init-data"]);
-  const auth = authenticateWebAppRequest(initDataHeader);
-  if (!auth.ok) {
-    res.status(auth.status).json({ ok: false, error: auth.error });
+  const sig = verifyWebAppSignature(initDataHeader);
+  if (!sig.ok) {
+    res.status(sig.status).json({ ok: false, error: sig.error });
     return;
   }
 
   const store = getStore();
+  const telegram = new TelegramClient((process.env.TELEGRAM_BOT_TOKEN || "").trim());
   const tricount = new TricountClient(store);
+
+  if (sig.isDirectAllowed) {
+    await store.recordAllowedUserId(sig.context.user.id);
+  }
 
   try {
     if (req.method === "GET") {
       const chatIdParam = firstString(req.query.chatId);
       const keyParam = firstString(req.query.key);
-      const startParam = firstString(req.query.startParam) || auth.context.startParam;
+      const startParam = firstString(req.query.startParam) || sig.context.startParam;
 
-      const [linkedChats, resolved] = await Promise.all([
+      const [allLinkedChats, resolved] = await Promise.all([
         store.listLinkedChats(),
-        resolveTarget(store, { chatIdParam, keyParam, startParam }),
+        resolveTarget(store, {
+          chatIdParam,
+          keyParam,
+          startParam,
+          allowFallbackToAnyLinked: sig.isDirectAllowed,
+        }),
       ]);
+
+      if (!sig.isDirectAllowed) {
+        const groupMemberOk = await authorizeGroupMemberForWebApp(
+          resolved.chatId,
+          sig.context.user.id,
+          telegram,
+          store
+        );
+        if (!groupMemberOk) {
+          const label = sig.context.user.username
+            ? `@${sig.context.user.username}`
+            : `ID ${sig.context.user.id}`;
+          res.status(403).json({
+            ok: false,
+            error: sig.envEmpty
+              ? "Access restricted: TELEGRAM_ALLOWED_HANDLES is not configured."
+              : `Access restricted: ${label} is not in TELEGRAM_ALLOWED_HANDLES (open the UI from a group shared with an allowed user).`,
+          });
+          return;
+        }
+      }
+
+      const visibleLinkedChats = sig.isDirectAllowed
+        ? allLinkedChats
+        : allLinkedChats.filter((c) => c.chatId === resolved.chatId);
 
       if (!resolved.tricountKey) {
         res.status(200).json({
           ok: true,
           linked: false,
-          linkedChats,
-          viewer: auth.context.user,
+          linkedChats: visibleLinkedChats,
+          viewer: sig.context.user,
         });
         return;
       }
@@ -126,15 +181,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         activeRate = null;
       }
 
-      const myMember = resolveSenderMember(auth.context.user, resolved.config, group.members);
+      const myMember = resolveSenderMember(sig.context.user, resolved.config, group.members);
 
       res.status(200).json({
         ok: true,
         linked: true,
         viewer: {
-          id: auth.context.user.id,
-          username: auth.context.user.username ?? null,
-          firstName: auth.context.user.first_name,
+          id: sig.context.user.id,
+          username: sig.context.user.username ?? null,
+          firstName: sig.context.user.first_name,
           memberName: myMember ?? null,
         },
         chat: {
@@ -143,7 +198,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           customRates: resolved.config.customRates,
         },
         activeRate,
-        linkedChats,
+        linkedChats: visibleLinkedChats,
         group: {
           key: group.key,
           title: group.title,
@@ -167,8 +222,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const resolved = await resolveTarget(store, {
         chatIdParam: body?.chatId,
         keyParam: body?.tricountKey,
-        startParam: body?.startParam || auth.context.startParam,
+        startParam: body?.startParam || sig.context.startParam,
+        allowFallbackToAnyLinked: sig.isDirectAllowed,
       });
+
+      if (!sig.isDirectAllowed) {
+        const groupMemberOk = await authorizeGroupMemberForWebApp(
+          resolved.chatId,
+          sig.context.user.id,
+          telegram,
+          store
+        );
+        if (!groupMemberOk) {
+          res.status(403).json({
+            ok: false,
+            error: "Access restricted: you must be in an authorized group to modify this Tricount.",
+          });
+          return;
+        }
+      }
 
       if (!resolved.tricountKey) {
         res.status(400).json({ ok: false, error: "No Tricount linked. Run /settricount in Telegram first." });

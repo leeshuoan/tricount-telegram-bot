@@ -29,7 +29,7 @@ import {
 } from "./tricount.js";
 import type { ChatConfig, ExpenseDraft, TricountGroup } from "./types.js";
 import { encodeChatStartParam, parseStartParam } from "./webapp-auth.js";
-import { getAllowedTelegramSet, isTelegramUserAllowed } from "./whitelist.js";
+import { isUserAuthorizedInChat, normalizeTelegramIdentifier } from "./whitelist.js";
 
 export interface BotDependencies {
   telegram: TelegramApi;
@@ -37,6 +37,10 @@ export interface BotDependencies {
   parser: TransactionParser;
   store: Store;
   allowedChatIds?: Set<number>;
+  /** Registers post-response background tasks (e.g. Vercel waitUntil) */
+  scheduleBackground?: (task: Promise<unknown>) => void;
+  /** Delay before auto-deleting completed /add messages in groups (default: 20_000 ms) */
+  groupAutoDeleteDelayMs?: number;
 }
 
 export function getWebAppBaseUrl(): string | null {
@@ -131,8 +135,9 @@ function confirmKeyboard(draftId: string): InlineKeyboardMarkup {
 
 /**
  * Resolves the sender's Tricount member name:
- * 1. Explicit `/iam` mapping in chat config.
- * 2. Best-effort unambiguous match against Telegram full name, first name, or username.
+ * 1. Explicit numeric ID mapping (from `/iam` or `/map`).
+ * 2. Explicit `@username` mapping (from `/map @handle Name`).
+ * 3. Best-effort unambiguous match against Telegram full name, first name, or username.
  */
 export function resolveSenderMember(
   from: TelegramUser | undefined,
@@ -140,8 +145,14 @@ export function resolveSenderMember(
   members: string[]
 ): string | undefined {
   if (!from) return undefined;
-  const mapped = config.memberMap[String(from.id)];
-  if (mapped && members.includes(mapped)) return mapped;
+  const byId = config.memberMap[String(from.id)];
+  if (byId && members.includes(byId)) return byId;
+
+  if (from.username) {
+    const handleKey = `@${from.username.trim().replace(/^@/, "").toLowerCase()}`;
+    const byHandle = config.memberMap[handleKey];
+    if (byHandle && members.includes(byHandle)) return byHandle;
+  }
 
   const candidates = [
     [from.first_name, from.last_name].filter(Boolean).join(" "),
@@ -334,13 +345,20 @@ export class TricountBot {
         : rawText;
     }
 
-    // Strict env-only whitelist (TELEGRAM_ALLOWED_HANDLES in Vercel env)
-    const allowedSet = getAllowedTelegramSet();
-    if (!isTelegramUserAllowed({ id: from.id, username: from.username }, allowedSet)) {
+    // Allow users directly in TELEGRAM_ALLOWED_HANDLES, plus anyone in a group chat with an allowed user
+    const auth = await isUserAuthorizedInChat({
+      user: { id: from.id, username: from.username },
+      chatId,
+      isGroup,
+      telegram: this.deps.telegram,
+      store: this.deps.store,
+    });
+    if (!auth.allowed) {
       const who = from.username ? `@${escapeHtml(from.username)}` : `ID ${from.id}`;
-      const reason =
-        allowedSet.size === 0
-          ? `Set <code>TELEGRAM_ALLOWED_HANDLES</code> in Vercel environment variables to allow users.`
+      const reason = auth.envEmpty
+        ? `Set <code>TELEGRAM_ALLOWED_HANDLES</code> in Vercel environment variables to allow users.`
+        : isGroup
+          ? `This group does not have a verified user from <code>TELEGRAM_ALLOWED_HANDLES</code>. Have an allowed user send any command (e.g. /help) in this group or DM the bot once first.`
           : `Your Telegram handle (${who}) is not in <code>TELEGRAM_ALLOWED_HANDLES</code>.`;
       await this.deps.telegram.sendMessage(
         chatId,
@@ -401,6 +419,9 @@ export class TricountBot {
           break;
         case "iam":
           await this.cmdIAm(msg, args);
+          break;
+        case "map":
+          await this.cmdMap(msg, args);
           break;
         case "balances":
         case "summary":
@@ -511,7 +532,10 @@ export class TricountBot {
       rateEntries.length > 0
         ? rateEntries.map(([k, v]) => `<code>${escapeHtml(k)} = ${v}</code>`).join(", ")
         : `Live FX (auto)`;
-    const myName = msg.from ? cfg.memberMap[String(msg.from.id)] : undefined;
+    const myName = msg.from
+      ? cfg.memberMap[String(msg.from.id)] ||
+        (msg.from.username ? cfg.memberMap[`@${msg.from.username.toLowerCase()}`] : undefined)
+      : undefined;
 
     const lines = [
       `<b>Tricount Expense Bot</b>`,
@@ -520,11 +544,12 @@ export class TricountBot {
       `• Tricount: ${linked}`,
       `• Default input currency: <code>${escapeHtml(cfg.defaultInputCurrency)}</code>`,
       `• Exchange rate: ${rateSummary}`,
-      `• You: ${myName ? `<b>${escapeHtml(myName)}</b>` : `<i>not set (run /iam Name)</i>`}`,
+      `• You: ${myName ? `<b>${escapeHtml(myName)}</b>` : `<i>not set (run /iam Name or /map)</i>`}`,
       ``,
       `<b>Setup commands:</b>`,
       `• <code>/settricount &lt;link&gt;</code> — Link a Tricount to this chat`,
       `• <code>/iam &lt;name&gt;</code> — Link your Telegram account to your Tricount name`,
+      `• <code>/map @user Name</code> — Map anyone (supports multiple lines/commas, or reply to a message with <code>/map Name</code>)`,
       `• <code>/setrate 0.185</code> or <code>/setrate 1 SGD = 5.40 CNY</code> — Set custom FX rate`,
       `• <code>/setrate auto</code> — Reset to live FX rates`,
       `• <code>/setcurrency CNY</code> — Change default input currency`,
@@ -689,7 +714,7 @@ export class TricountBot {
     if (!msg.from) throw new Error("Could not identify your Telegram account.");
     const { config, group } = await this.requireLinkedGroup(msg.chat.id);
     if (!args) {
-      const current = config.memberMap[String(msg.from.id)];
+      const current = resolveSenderMember(msg.from, config, group.members);
       throw new Error(
         (current ? `You are currently linked as "${current}".\n` : "") +
           `Usage: /iam <member name>\nMembers: ${group.members.join(", ")}`
@@ -697,11 +722,168 @@ export class TricountBot {
     }
     const matched = matchMember(args, group.members);
     config.memberMap[String(msg.from.id)] = matched;
+    if (msg.from.username) {
+      config.memberMap[`@${msg.from.username.trim().replace(/^@/, "").toLowerCase()}`] = matched;
+    }
     await this.deps.store.saveChatConfig(msg.chat.id, config);
 
     await this.deps.telegram.sendMessage(
       msg.chat.id,
       `✅ Linked <b>${escapeHtml(msg.from.first_name)}</b> → <b>${escapeHtml(matched)}</b> for <b>${escapeHtml(group.title)}</b>.`,
+      { replyToMessageId: msg.message_id }
+    );
+  }
+
+  private formatMemberMappingsHtml(group: TricountGroup, config: ChatConfig): string {
+    const keysByMember = new Map<string, string[]>();
+    for (const m of group.members) keysByMember.set(m, []);
+    for (const [key, member] of Object.entries(config.memberMap)) {
+      if (!keysByMember.has(member)) continue;
+      const label = key.startsWith("@") ? key : `ID ${key}`;
+      keysByMember.get(member)!.push(`<code>${escapeHtml(label)}</code>`);
+    }
+
+    return group.members
+      .map((m) => {
+        const mapped = keysByMember.get(m) ?? [];
+        return mapped.length > 0
+          ? `• <b>${escapeHtml(m)}</b> ← ${mapped.join(", ")}`
+          : `• <b>${escapeHtml(m)}</b> ← <i>not mapped</i>`;
+      })
+      .join("\n");
+  }
+
+  private async cmdMap(msg: TelegramMessage, args: string): Promise<void> {
+    const { config, group } = await this.requireLinkedGroup(msg.chat.id);
+    const trimmed = args.trim();
+
+    // 1. `/map` with no arguments -> show current mappings + usage examples
+    if (!trimmed) {
+      await this.deps.telegram.sendMessage(
+        msg.chat.id,
+        [
+          `<b>Member Mappings — ${escapeHtml(group.title)}</b>`,
+          this.formatMemberMappingsHtml(group, config),
+          ``,
+          `<b>Map one or everyone at once:</b>`,
+          `<code>/map @alice Alice</code>`,
+          `<code>/map @alice Alice, @bob Wei Khiang</code>`,
+          `Or reply to someone's message with <code>/map Wei Khiang</code>`,
+          `Remove: <code>/map remove @alice</code> · Clear all: <code>/map clear</code>`,
+        ].join("\n"),
+        { replyToMessageId: msg.message_id }
+      );
+      return;
+    }
+
+    // 2. `/map clear`
+    if (/^(clear|reset)$/i.test(trimmed)) {
+      config.memberMap = {};
+      await this.deps.store.saveChatConfig(msg.chat.id, config);
+      await this.deps.telegram.sendMessage(
+        msg.chat.id,
+        `🗑️ Cleared all member mappings for <b>${escapeHtml(group.title)}</b>.`,
+        { replyToMessageId: msg.message_id }
+      );
+      return;
+    }
+
+    // 3. `/map remove @handle` (or `rm` / `del` / `unmap`)
+    const removeMatch = trimmed.match(/^(?:remove|rm|del|delete|unmap)\s+(.+)$/i);
+    if (removeMatch) {
+      const targets = removeMatch[1]
+        .split(/[,\s]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const removed: string[] = [];
+      for (const rawTarget of targets) {
+        const norm = normalizeTelegramIdentifier(rawTarget);
+        if (!norm) continue;
+        const key = /^\d+$/.test(norm) ? norm : `@${norm}`;
+        if (config.memberMap[key]) {
+          delete config.memberMap[key];
+          removed.push(key);
+        }
+      }
+      await this.deps.store.saveChatConfig(msg.chat.id, config);
+      await this.deps.telegram.sendMessage(
+        msg.chat.id,
+        removed.length > 0
+          ? `🗑️ Removed mapping(s): ${removed.map((k) => `<code>${escapeHtml(k)}</code>`).join(", ")}\n\n${this.formatMemberMappingsHtml(group, config)}`
+          : `ℹ️ No matching mappings found to remove.`,
+        { replyToMessageId: msg.message_id }
+      );
+      return;
+    }
+
+    // 4. Replying to a user's message with `/map MemberName` (no @handle needed)
+    const replyUser = msg.reply_to_message?.from;
+    if (replyUser && !replyUser.is_bot && !/^@|\d{4,20}\b/.test(trimmed)) {
+      const matched = matchMember(trimmed, group.members);
+      config.memberMap[String(replyUser.id)] = matched;
+      if (replyUser.username) {
+        config.memberMap[`@${replyUser.username.trim().replace(/^@/, "").toLowerCase()}`] = matched;
+      }
+      await this.deps.store.saveChatConfig(msg.chat.id, config);
+      const label = replyUser.username ? `@${replyUser.username}` : replyUser.first_name;
+      await this.deps.telegram.sendMessage(
+        msg.chat.id,
+        `✅ Mapped <b>${escapeHtml(label)}</b> → <b>${escapeHtml(matched)}</b>\n\n${this.formatMemberMappingsHtml(group, config)}`,
+        { replyToMessageId: msg.message_id }
+      );
+      return;
+    }
+
+    // 5. Single or batch mapping: lines or comma-separated `<@handle|id> [= | -> | :] <MemberName>`
+    const items = trimmed
+      .split(/[\n,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const mappedPairs: Array<{ key: string; member: string }> = [];
+    const errors: string[] = [];
+
+    for (const item of items) {
+      const pairMatch = item.match(/^(@?[a-zA-Z0-9_]{3,32}|\d{4,20})\s*(?:=|->|:)?\s+(.+)$/);
+      if (!pairMatch) {
+        errors.push(`"${item}" (expected: @handle MemberName)`);
+        continue;
+      }
+      const normId = normalizeTelegramIdentifier(pairMatch[1]);
+      if (!normId) {
+        errors.push(`"${pairMatch[1]}" is not a valid @handle or Telegram ID`);
+        continue;
+      }
+      try {
+        const matched = matchMember(pairMatch[2], group.members);
+        const mapKey = /^\d+$/.test(normId) ? normId : `@${normId}`;
+        config.memberMap[mapKey] = matched;
+        mappedPairs.push({ key: mapKey, member: matched });
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : String(err));
+      }
+    }
+
+    if (mappedPairs.length === 0) {
+      throw new Error(
+        `Could not apply any mappings:\n${errors.map((e) => `• ${e}`).join("\n")}\n\n` +
+          `Example:\n/map @alice Alice\n/map @bob Wei Khiang`
+      );
+    }
+
+    await this.deps.store.saveChatConfig(msg.chat.id, config);
+
+    const summary = mappedPairs
+      .map((p) => `• <code>${escapeHtml(p.key)}</code> → <b>${escapeHtml(p.member)}</b>`)
+      .join("\n");
+    const errBlock =
+      errors.length > 0
+        ? `\n\n⚠️ <b>Skipped:</b>\n${errors.map((e) => `• ${escapeHtml(e)}`).join("\n")}`
+        : "";
+
+    await this.deps.telegram.sendMessage(
+      msg.chat.id,
+      `✅ <b>Updated mappings for ${escapeHtml(group.title)}</b>\n${summary}${errBlock}\n\n<b>All members:</b>\n${this.formatMemberMappingsHtml(group, config)}`,
       { replyToMessageId: msg.message_id }
     );
   }
@@ -792,6 +974,7 @@ export class TricountBot {
       id: randomBytes(6).toString("hex"),
       kind: "delete",
       chatId: msg.chat.id,
+      sourceMessageId: msg.message_id,
       createdByTelegramId: msg.from?.id ?? 0,
       tricountKey: group.key,
       tricountTitle: group.title,
@@ -944,6 +1127,7 @@ export class TricountBot {
         id: draftId,
         kind: "reimbursement",
         chatId: msg.chat.id,
+        sourceMessageId: msg.message_id,
         createdByTelegramId: msg.from?.id ?? 0,
         tricountKey: group.key,
         tricountTitle: group.title,
@@ -1032,6 +1216,7 @@ export class TricountBot {
       id: draftId,
       kind: "expense",
       chatId: msg.chat.id,
+      sourceMessageId: msg.message_id,
       createdByTelegramId: msg.from?.id ?? 0,
       tricountKey: group.key,
       tricountTitle: group.title,
@@ -1057,6 +1242,32 @@ export class TricountBot {
     });
   }
 
+  private scheduleGroupCleanup(
+    chatId: number,
+    isGroup: boolean,
+    messageIds: Array<number | undefined>
+  ): void {
+    if (!isGroup) return;
+    const uniqueIds = [...new Set(messageIds.filter((id): id is number => typeof id === "number" && id > 0))];
+    if (uniqueIds.length === 0) return;
+
+    const delayMs = this.deps.groupAutoDeleteDelayMs ?? 20_000;
+    const task = (async () => {
+      if (delayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+      await Promise.all(
+        uniqueIds.map((id) => this.deps.telegram.deleteMessage(chatId, id))
+      );
+    })();
+
+    if (this.deps.scheduleBackground) {
+      this.deps.scheduleBackground(task);
+    } else {
+      task.catch(() => {});
+    }
+  }
+
   private async handleCallbackQuery(cb: TelegramCallbackQuery): Promise<void> {
     const chatId = cb.message?.chat.id;
     const messageId = cb.message?.message_id;
@@ -1065,13 +1276,19 @@ export class TricountBot {
       return;
     }
 
-    if (
-      !this.isChatAllowed(chatId) ||
-      !isTelegramUserAllowed({ id: cb.from.id, username: cb.from.username })
-    ) {
+    const isGroup =
+      cb.message?.chat.type === "group" || cb.message?.chat.type === "supergroup";
+    const auth = await isUserAuthorizedInChat({
+      user: { id: cb.from.id, username: cb.from.username },
+      chatId,
+      isGroup,
+      telegram: this.deps.telegram,
+      store: this.deps.store,
+    });
+    if (!this.isChatAllowed(chatId) || !auth.allowed) {
       await this.deps.telegram.answerCallbackQuery(
         cb.id,
-        "🔒 Access restricted: your Telegram handle is not in TELEGRAM_ALLOWED_HANDLES."
+        "🔒 Access restricted: only allowed users (or members of their groups) can use this bot."
       );
       return;
     }
@@ -1082,14 +1299,17 @@ export class TricountBot {
       return;
     }
 
+    const cleanupNote = isGroup ? `\n<i>(Clearing from group chat in 20s)</i>` : "";
+
     if (action === "no") {
-      await this.deps.store.deleteDraft(draftId);
+      const cancelledDraft = await this.deps.store.consumeDraft(draftId);
       await this.deps.telegram.answerCallbackQuery(cb.id, "Cancelled.");
       await this.deps.telegram.editMessageText(
         chatId,
         messageId,
-        `❌ Cancelled by ${escapeHtml(cb.from.first_name)}.`
+        `❌ Cancelled by ${escapeHtml(cb.from.first_name)}.${cleanupNote}`
       );
+      this.scheduleGroupCleanup(chatId, isGroup, [messageId, cancelledDraft?.sourceMessageId]);
       return;
     }
 
@@ -1111,8 +1331,9 @@ export class TricountBot {
         await this.deps.telegram.editMessageText(
           chatId,
           messageId,
-          `🗑️ Deleted entry <code>${draft.deleteEntryId}</code> (<b>${escapeHtml(draft.description)}</b>) from <b>${escapeHtml(group.title)}</b>.`
+          `🗑️ Deleted entry <code>${draft.deleteEntryId}</code> (<b>${escapeHtml(draft.description)}</b>) from <b>${escapeHtml(group.title)}</b>.${cleanupNote}`
         );
+        this.scheduleGroupCleanup(chatId, isGroup, [messageId, draft.sourceMessageId]);
         return;
       }
 
@@ -1132,8 +1353,9 @@ export class TricountBot {
         await this.deps.telegram.editMessageText(
           chatId,
           messageId,
-          `${formatPreviewHtml(draft)}\n\n✅ <b>Saved to Tricount!</b> (ID: <code>${entryId}</code>)`
+          `${formatPreviewHtml(draft)}\n\n✅ <b>Saved to Tricount!</b> (ID: <code>${entryId}</code>)${cleanupNote}`
         );
+        this.scheduleGroupCleanup(chatId, isGroup, [messageId, draft.sourceMessageId]);
         return;
       }
 
@@ -1156,8 +1378,9 @@ export class TricountBot {
       await this.deps.telegram.editMessageText(
         chatId,
         messageId,
-        `${formatPreviewHtml(draft)}\n\n✅ <b>Saved to Tricount!</b> (ID: <code>${entryId}</code>)`
+        `${formatPreviewHtml(draft)}\n\n✅ <b>Saved to Tricount!</b> (ID: <code>${entryId}</code>)${cleanupNote}`
       );
+      this.scheduleGroupCleanup(chatId, isGroup, [messageId, draft.sourceMessageId]);
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : String(err);
       await this.deps.telegram.answerCallbackQuery(cb.id, "Failed to save.");

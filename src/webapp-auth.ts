@@ -92,11 +92,13 @@ export function parseStartParam(raw?: string | null): ParsedStartParam {
   return {};
 }
 
-export type WebAppAuthResult =
-  | { ok: true; context: VerifiedWebAppContext }
+export type WebAppSignatureResult =
+  | { ok: true; context: VerifiedWebAppContext; isDirectAllowed: boolean; envEmpty: boolean }
   | { ok: false; status: number; error: string };
 
-export function authenticateWebAppRequest(initDataHeader: string | undefined): WebAppAuthResult {
+export function verifyWebAppSignature(
+  initDataHeader: string | undefined
+): WebAppSignatureResult {
   const botToken = (process.env.TELEGRAM_BOT_TOKEN ?? "").trim();
   if (!botToken) {
     return { ok: false, status: 500, error: "Server missing TELEGRAM_BOT_TOKEN." };
@@ -119,19 +121,34 @@ export function authenticateWebAppRequest(initDataHeader: string | undefined): W
   }
 
   const allowedSet = getAllowedTelegramSet();
-  if (!isTelegramUserAllowed(verified.user, allowedSet)) {
-    const label = verified.user.username
-      ? `@${verified.user.username}`
-      : `ID ${verified.user.id}`;
+  return {
+    ok: true,
+    context: verified,
+    isDirectAllowed: isTelegramUserAllowed(verified.user, allowedSet),
+    envEmpty: allowedSet.size === 0,
+  };
+}
+
+export type WebAppAuthResult =
+  | { ok: true; context: VerifiedWebAppContext }
+  | { ok: false; status: number; error: string };
+
+export function authenticateWebAppRequest(initDataHeader: string | undefined): WebAppAuthResult {
+  const sig = verifyWebAppSignature(initDataHeader);
+  if (!sig.ok) return sig;
+
+  if (!sig.isDirectAllowed) {
+    const label = sig.context.user.username
+      ? `@${sig.context.user.username}`
+      : `ID ${sig.context.user.id}`;
     return {
       ok: false,
       status: 403,
-      error:
-        allowedSet.size === 0
-          ? "Access restricted: TELEGRAM_ALLOWED_HANDLES is not configured."
-          : `Access restricted: ${label} is not in TELEGRAM_ALLOWED_HANDLES.`,
+      error: sig.envEmpty
+        ? "Access restricted: TELEGRAM_ALLOWED_HANDLES is not configured."
+        : `Access restricted: ${label} is not in TELEGRAM_ALLOWED_HANDLES.`,
     };
   }
 
-  return { ok: true, context: verified };
+  return { ok: true, context: sig.context };
 }
