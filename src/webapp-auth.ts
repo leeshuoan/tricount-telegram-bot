@@ -97,7 +97,7 @@ export type WebAppAuthResult =
   | { ok: false; status: number; error: string };
 
 export function authenticateWebAppRequest(initDataHeader: string | undefined): WebAppAuthResult {
-  const botToken = process.env.TELEGRAM_BOT_TOKEN ?? "";
+  const botToken = (process.env.TELEGRAM_BOT_TOKEN ?? "").trim();
   if (!botToken) {
     return { ok: false, status: 500, error: "Server missing TELEGRAM_BOT_TOKEN." };
   }

@@ -7,11 +7,11 @@ import { TricountClient } from "../src/tricount.js";
 
 function createBot(): TricountBot {
   const store = getStore();
-  const telegram = new TelegramClient(process.env.TELEGRAM_BOT_TOKEN || "");
+  const telegram = new TelegramClient((process.env.TELEGRAM_BOT_TOKEN || "").trim());
   const tricount = new TricountClient(store);
   const parser = new GeminiTransactionParser(
-    process.env.GEMINI_API_KEY,
-    process.env.GEMINI_MODEL || "gemini-2.5-flash"
+    process.env.GEMINI_API_KEY?.trim(),
+    (process.env.GEMINI_MODEL || "gemini-2.5-flash").trim()
   );
   return new TricountBot({
     telegram,
@@ -37,9 +37,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return;
   }
 
-  const expectedSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+  const expectedSecret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim();
   if (expectedSecret) {
-    const incomingSecret = req.headers["x-telegram-bot-api-secret-token"];
+    const incomingSecret = String(req.headers["x-telegram-bot-api-secret-token"] ?? "").trim();
     if (incomingSecret !== expectedSecret) {
       res.status(401).json({ ok: false, error: "Invalid webhook secret" });
       return;
