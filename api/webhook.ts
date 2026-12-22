@@ -11,7 +11,7 @@ function createBot(): TricountBot {
   const tricount = new TricountClient(store);
   const parser = new GeminiTransactionParser(
     process.env.GEMINI_API_KEY?.trim(),
-    (process.env.GEMINI_MODEL || "gemini-2.5-flash").trim()
+    (process.env.GEMINI_MODEL || "gemini-3.5-flash-lite").trim()
   );
   return new TricountBot({
     telegram,

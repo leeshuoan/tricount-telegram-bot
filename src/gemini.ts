@@ -123,7 +123,7 @@ export class GeminiTransactionParser implements TransactionParser {
 
   constructor(
     apiKey = process.env.GEMINI_API_KEY,
-    model = process.env.GEMINI_MODEL || "gemini-2.5-flash"
+    model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite"
   ) {
     if (!apiKey) throw new Error("GEMINI_API_KEY is not set.");
     this.ai = new GoogleGenAI({ apiKey });

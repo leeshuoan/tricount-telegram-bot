@@ -1,6 +1,6 @@
 # Tricount Telegram Bot (TypeScript + Vercel Serverless)
 
-A free, serverless Telegram bot deployed on **Vercel Hobby** that logs expenses (from text or receipt photos!) directly to **Tricount** using **Gemini 2.5 Flash**.
+A free, serverless Telegram bot deployed on **Vercel Hobby** that logs expenses (from text or receipt photos!) directly to **Tricount** using **Gemini 3.5 Flash-Lite**.
 
 - **Multi-group ready:** Add the bot to any Telegram group and run `/settricount <invite-link>` to link each chat to its own Tricount.
 - **Embedded Telegram Mini App UI:** Browse expenses (with `CNY` + `SGD` split breakdowns), visual member balance bars, 1-tap "Mark Paid" settle-ups, and a Quick Add form—all inside Telegram (`public/index.html` + `/api/tricount`), authenticated with signed Telegram `initData`.
