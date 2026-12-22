@@ -1,0 +1,27 @@
+{
+  "name": "tricount-telegram-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Serverless Telegram bot for logging multi-currency Tricount expenses with Gemini AI on Vercel",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests/unit.test.ts",
+    "test:live": "vitest run tests/tricount.live.test.ts",
+    "set-webhook": "tsx scripts/set-webhook.ts"
+  },
+  "dependencies": {
+    "@google/genai": "^1.30.0",
+    "@upstash/redis": "^1.34.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@vercel/node": "^5.0.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

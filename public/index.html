@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tricount Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #0f172a);
+      --bg-secondary: var(--tg-theme-secondary-bg-color, #1e293b);
+      --text: var(--tg-theme-text-color, #f8fafc);
+      --hint: var(--tg-theme-hint-color, #94a3b8);
+      --accent: var(--tg-theme-button-color, #3b82f6);
+      --accent-text: var(--tg-theme-button-text-color, #ffffff);
+      --border: rgba(148, 163, 184, 0.18);
+      --green: #22c55e;
+      --red: #ef4444;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      padding: 0 14px 32px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--bg);
+      padding: 12px 0 10px;
+    }
+
+    .hero {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .group-select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 5px 8px;
+      font-size: 13px;
+      font-weight: 600;
+      max-width: 190px;
+    }
+
+    .icon-btn {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .hero-stats {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-top: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .total-label {
+      font-size: 12px;
+      color: var(--hint);
+    }
+
+    .total-value {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .rate-pill {
+      font-size: 11px;
+      color: var(--hint);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 9px;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 10px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--hint);
+      font-weight: 600;
+      font-size: 13px;
+      padding: 8px 6px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: var(--accent-text);
+    }
+
+    .section { display: none; margin-top: 10px; }
+    .section.active { display: block; }
+
+    .search-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    select {
+      width: 100%;
+      background: var(--bg-secondary);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--accent);
+    }
+
+    .pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 6px;
+      scrollbar-width: none;
+    }
+    .pills::-webkit-scrollbar { display: none; }
+
+    .pill {
+      flex: 0 0 auto;
+      background: var(--bg-secondary);
+      color: var(--hint);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .pill.active {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: transparent;
+    }
+
+    .card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+
+    .entry-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    .entry-title {
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .entry-meta {
+      font-size: 12px;
+      color: var(--hint);
+      margin-top: 2px;
+    }
+
+    .entry-amt {
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .entry-amt-main {
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .entry-amt-sub {
+      font-size: 11px;
+      color: var(--hint);
+    }
+
+    .entry-detail {
+      display: none;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .entry-detail.open { display: block; }
+
+    .split-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 2px 0;
+      color: var(--hint);
+    }
+
+    .entry-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+    }
+
+    .badge {
+      font-size: 11px;
+      color: var(--hint);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px 7px;
+    }
+
+    .danger-btn {
+      background: rgba(239, 68, 68, 0.14);
+      color: var(--red);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .bal-row {
+      margin-bottom: 12px;
+    }
+
+    .bal-top {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+
+    .bar-track {
+      height: 7px;
+      background: var(--bg);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    .settle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .settle-row:last-child { border-bottom: none; padding-bottom: 0; }
+
+    .small-btn {
+      background: var(--accent);
+      color: var(--accent-text);
+      border: none;
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .form-group { margin-bottom: 12px; }
+    .form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--hint);
+      margin-bottom: 5px;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 110px;
+      gap: 8px;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      background: var(--bg);
+      color: var(--hint);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .chip.selected {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: transparent;
+    }
+
+    .primary-btn {
+      width: 100%;
+      background: var(--accent);
+      color: var(--accent-text);
+      border: none;
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .primary-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .preview-note {
+      font-size: 12px;
+      color: var(--hint);
+      margin-top: 6px;
+    }
+
+    .center-box {
+      text-align: center;
+      padding: 40px 18px;
+      color: var(--hint);
+    }
+
+    .error-box {
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: var(--text);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-top: 20px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #111827;
+      color: #f8fafc;
+      border: 1px solid rgba(255,255,255,0.12);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 50;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">
+    <div class="center-box">Loading Tricount…</div>
+  </div>
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const state = {
+      data: null,
+      activeTab: "expenses",
+      search: "",
+      payerFilter: "ALL",
+      selectedChatId: urlParams.get("chatId") || "",
+      selectedKey: urlParams.get("key") || "",
+      startParam: (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || urlParams.get("startapp") || "",
+      expandedIds: new Set(),
+      form: {
+        description: "",
+        amount: "",
+        currency: "CNY",
+        paidBy: "",
+        splitAmong: new Set(),
+        category: "FOOD_AND_DRINK",
+      },
+      submitting: false,
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.display = "none"; }, 2600);
+    }
+
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function fmtAmt(val, cur) {
+      const zeroDec = new Set(["JPY", "KRW", "VND", "CLP", "TWD", "HUF", "COP", "ISK"]);
+      const d = zeroDec.has((cur || "").toUpperCase()) ? 0 : 2;
+      const num = Number(val || 0);
+      return (Math.abs(num) < 1e-4 ? 0 : num).toFixed(d);
+    }
+
+    async function apiFetch(method, body) {
+      const headers = { "Content-Type": "application/json" };
+      if (tg && tg.initData) {
+        headers["X-Telegram-Init-Data"] = tg.initData;
+      }
+      const qs = new URLSearchParams();
+      if (state.selectedChatId) qs.set("chatId", state.selectedChatId);
+      if (state.selectedKey) qs.set("key", state.selectedKey);
+      if (state.startParam && !state.selectedChatId && !state.selectedKey) {
+        qs.set("startParam", state.startParam);
+      }
+
+      const url = method === "GET" ? `/api/tricount?${qs.toString()}` : "/api/tricount";
+      const res = await fetch(url, {
+        method,
+        headers,
+        body: method === "POST" ? JSON.stringify(body) : undefined,
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || `Request failed (${res.status})`);
+      }
+      return json;
+    }
+
+    async function loadData(silent = false) {
+      if (!silent) {
+        document.getElementById("root").innerHTML = `<div class="center-box">Loading Tricount…</div>`;
+      }
+      try {
+        const data = await apiFetch("GET");
+        state.data = data;
+        if (data.linked && data.group) {
+          if (data.chat && data.chat.chatId != null) {
+            state.selectedChatId = String(data.chat.chatId);
+          }
+          state.selectedKey = data.group.key;
+          if (!state.form.paidBy) {
+            state.form.paidBy = (data.viewer && data.viewer.memberName) || data.group.members[0] || "";
+          }
+          if (state.form.splitAmong.size === 0) {
+            data.group.members.forEach((m) => state.form.splitAmong.add(m));
+          }
+          if (!state.form._curInit && data.chat && data.chat.defaultInputCurrency) {
+            state.form.currency = data.chat.defaultInputCurrency;
+            state.form._curInit = true;
+          }
+        }
+        render();
+      } catch (err) {
+        document.getElementById("root").innerHTML = `
+          <div class="error-box">
+            <strong>Unable to load Tricount</strong>
+            <p style="margin:8px 0 0;color:var(--hint);">${esc(err.message)}</p>
+          </div>`;
+      }
+    }
+
+    function render() {
+      const root = document.getElementById("root");
+      const data = state.data;
+      if (!data) return;
+
+      if (!data.linked) {
+        root.innerHTML = `
+          <div class="card" style="margin-top:20px;">
+            <h1 style="margin-bottom:8px;">No Tricount Linked Yet</h1>
+            <p style="margin:0;color:var(--hint);">
+              In your Telegram chat, link a group first with:<br/><br/>
+              <code>/settricount https://tricount.com/tXXXX</code>
+            </p>
+          </div>`;
+        return;
+      }
+
+      const g = data.group;
+      const cur = g.currency;
+      const linkedChats = data.linkedChats || [];
+      const fx = data.activeRate;
+      const rateBadge =
+        fx && fx.from !== fx.to
+          ? `1 ${fx.from} = ${fx.rate} ${fx.to} (${fx.source})`
+          : `Base: ${cur}`;
+
+      const switcherHtml =
+        linkedChats.length > 1
+          ? `<select id="groupSwitcher" class="group-select">
+              ${linkedChats
+                .map(
+                  (c) =>
+                    `<option value="${esc(c.chatId)}" ${
+                      String(c.chatId) === state.selectedChatId ? "selected" : ""
+                    }>${esc(c.tricountTitle)}</option>`
+                )
+                .join("")}
+            </select>`
+          : `<h1>${esc(g.title)}</h1>`;
+
+      root.innerHTML = `
+        <div class="header">
+          <div class="hero">
+            <div class="hero-top">
+              <div class="title-wrap">${switcherHtml}</div>
+              <button class="icon-btn" id="refreshBtn" title="Refresh">↻ Refresh</button>
+            </div>
+            <div class="hero-stats">
+              <div>
+                <div class="total-label">Total spent (${g.members.length} members)</div>
+                <div class="total-value">${esc(cur)} ${fmtAmt(g.totalSpent, cur)}</div>
+              </div>
+              <span class="rate-pill">${esc(rateBadge)}</span>
+            </div>
+          </div>
+          <div class="tabs">
+            <button class="tab-btn ${state.activeTab === "expenses" ? "active" : ""}" data-tab="expenses">Expenses (${g.entries.length})</button>
+            <button class="tab-btn ${state.activeTab === "balances" ? "active" : ""}" data-tab="balances">Balances</button>
+            <button class="tab-btn ${state.activeTab === "add" ? "active" : ""}" data-tab="add">+ Add</button>
+          </div>
+        </div>
+
+        <div class="section ${state.activeTab === "expenses" ? "active" : ""}" id="tab-expenses">
+          ${renderExpenses(g)}
+        </div>
+        <div class="section ${state.activeTab === "balances" ? "active" : ""}" id="tab-balances">
+          ${renderBalances(g)}
+        </div>
+        <div class="section ${state.activeTab === "add" ? "active" : ""}" id="tab-add">
+          ${renderAddForm(g, data)}
+        </div>
+      `;
+
+      bindEvents();
+    }
+
+    function renderExpenses(g) {
+      const q = state.search.trim().toLowerCase();
+      const filtered = g.entries.filter((e) => {
+        if (state.payerFilter !== "ALL" && e.paidBy !== state.payerFilter) return false;
+        if (q && !`${e.description} ${e.paidBy} ${e.category}`.toLowerCase().includes(q)) {
+          return false;
+        }
+        return true;
+      });
+
+      const pills = ["ALL", ...g.members]
+        .map(
+          (m) =>
+            `<button class="pill ${state.payerFilter === m ? "active" : ""}" data-payer="${esc(m)}">${
+              m === "ALL" ? "All payers" : esc(m)
+            }</button>`
+        )
+        .join("");
+
+      const listHtml =
+        filtered.length === 0
+          ? `<div class="center-box">No matching transactions.</div>`
+          : filtered
+              .map((e) => {
+                const isForeign = e.currency !== e.registryCurrency;
+                const isReimb = e.type === "BALANCE";
+                const isOpen = state.expandedIds.has(e.id);
+                const splits = (e.allocations || [])
+                  .map((a) => {
+                    const localText =
+                      isForeign && a.amountLocal != null && a.currencyLocal
+                        ? `${esc(a.currencyLocal)} ${fmtAmt(a.amountLocal, a.currencyLocal)} (${esc(a.currency)} ${fmtAmt(a.amount, a.currency)})`
+                        : `${esc(a.currency)} ${fmtAmt(a.amount, a.currency)}`;
+                    return `<div class="split-row"><span>${esc(a.member)}</span><span>${localText}</span></div>`;
+                  })
+                  .join("");
+
+                return `
+                  <div class="card">
+                    <div class="entry-head" data-toggle="${e.id}">
+                      <div>
+                        <div class="entry-title">${isReimb ? "💸 " : ""}${esc(e.description || "Expense")}</div>
+                        <div class="entry-meta">Paid by <b>${esc(e.paidBy)}</b> · ${esc(e.date)}</div>
+                      </div>
+                      <div class="entry-amt">
+                        <div class="entry-amt-main">${esc(e.currency)} ${fmtAmt(e.amount, e.currency)}</div>
+                        ${
+                          isForeign
+                            ? `<div class="entry-amt-sub">≈ ${esc(e.registryCurrency)} ${fmtAmt(e.amountRegistry, e.registryCurrency)}</div>`
+                            : ""
+                        }
+                      </div>
+                    </div>
+                    <div class="entry-detail ${isOpen ? "open" : ""}">
+                      ${splits || `<div style="color:var(--hint);">No split details.</div>`}
+                      <div class="entry-actions">
+                        <span class="badge">${esc(e.category || "UNCATEGORIZED")} · #${e.id}</span>
+                        <button class="danger-btn" data-delete="${e.id}" data-desc="${esc(e.description)}">Delete</button>
+                      </div>
+                    </div>
+                  </div>`;
+              })
+              .join("");
+
+      return `
+        <div class="search-row">
+          <input type="text" id="searchInput" placeholder="Search expenses or category…" value="${esc(state.search)}" />
+        </div>
+        <div class="pills">${pills}</div>
+        ${listHtml}
+      `;
+    }
+
+    function renderBalances(g) {
+      const entries = Object.entries(g.balances).sort((a, b) => b[1] - a[1]);
+      const maxAbs = Math.max(1, ...entries.map(([, v]) => Math.abs(v)));
+
+      const barsHtml = entries
+        .map(([member, val]) => {
+          const pct = Math.min(100, Math.round((Math.abs(val) / maxAbs) * 100));
+          const cls = val > 0.005 ? "pos" : val < -0.005 ? "neg" : "";
+          const color = val > 0.005 ? "var(--green)" : val < -0.005 ? "var(--red)" : "var(--hint)";
+          const sign = val > 0 ? "+" : "";
+          return `
+            <div class="bal-row">
+              <div class="bal-top">
+                <span>${esc(member)}</span>
+                <span class="${cls}">${sign}${esc(g.currency)} ${fmtAmt(val, g.currency)}</span>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill" style="width:${pct}%;background:${color};"></div>
+              </div>
+            </div>`;
+        })
+        .join("");
+
+      const settlesHtml =
+        g.settlements.length === 0
+          ? `<div style="color:var(--hint);">Everyone is settled up! 🎉</div>`
+          : g.settlements
+              .map(
+                (s, i) => `
+                  <div class="settle-row">
+                    <div>
+                      <b>${esc(s.from)}</b> → <b>${esc(s.to)}</b>
+                      <div style="font-size:12px;color:var(--hint);">${esc(s.currency)} ${fmtAmt(s.amount, s.currency)}</div>
+                    </div>
+                    <button class="small-btn" data-settle="${i}">Mark Paid</button>
+                  </div>`
+              )
+              .join("");
+
+      return `
+        <div class="card">
+          <div style="font-weight:700;margin-bottom:10px;">Member Balances</div>
+          ${barsHtml}
+        </div>
+        <div class="card">
+          <div style="font-weight:700;margin-bottom:6px;">Suggested Settle-Ups</div>
+          ${settlesHtml}
+        </div>
+      `;
+    }
+
+    function renderAddForm(g, data) {
+      const fx = data.activeRate;
+      const amtNum = Number(state.form.amount);
+      let convText = "";
+      if (amtNum > 0 && state.form.currency !== g.currency && fx && fx.from === state.form.currency) {
+        convText = `≈ ${g.currency} ${fmtAmt(amtNum * fx.rate, g.currency)} @ ${fx.rate} (${fx.source})`;
+      } else if (amtNum > 0 && state.form.splitAmong.size > 0) {
+        convText = `${state.form.currency} ${fmtAmt(amtNum / state.form.splitAmong.size, state.form.currency)} per person`;
+      }
+
+      const currencies = [...new Set([data.chat?.defaultInputCurrency || "CNY", g.currency, "CNY", "SGD", "USD", "JPY", "EUR"])];
+      const memberOptions = g.members
+        .map((m) => `<option value="${esc(m)}" ${state.form.paidBy === m ? "selected" : ""}>${esc(m)}</option>`)
+        .join("");
+
+      const splitChips = g.members
+        .map(
+          (m) =>
+            `<button type="button" class="chip ${state.form.splitAmong.has(m) ? "selected" : ""}" data-split="${esc(m)}">${esc(m)}</button>`
+        )
+        .join("");
+
+      const categories = [
+        ["FOOD_AND_DRINK", "Food & Drink"],
+        ["TRANSPORT", "Transport"],
+        ["TRAVEL", "Travel / Hotel"],
+        ["ENTERTAINMENT", "Entertainment"],
+        ["GROCERIES", "Groceries"],
+        ["SHOPPING", "Shopping"],
+        ["OTHER", "Other"],
+      ];
+
+      return `
+        <form id="addForm" class="card">
+          <div class="form-group">
+            <label class="form-label">Description</label>
+            <input type="text" id="fDesc" placeholder="e.g. Hotpot dinner" value="${esc(state.form.description)}" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Amount & Currency</label>
+            <div class="form-row">
+              <input type="number" step="0.01" min="0.01" inputmode="decimal" id="fAmount" placeholder="0.00" value="${esc(state.form.amount)}" required />
+              <select id="fCurrency">
+                ${currencies.map((c) => `<option value="${esc(c)}" ${state.form.currency === c ? "selected" : ""}>${esc(c)}</option>`).join("")}
+              </select>
+            </div>
+            <div class="preview-note" id="convPreview">${esc(convText)}</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Paid by</label>
+            <select id="fPaidBy">${memberOptions}</select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Split equally among (${state.form.splitAmong.size}/${g.members.length})</label>
+            <div class="chips">${splitChips}</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Category</label>
+            <select id="fCategory">
+              ${categories.map(([v, label]) => `<option value="${v}" ${state.form.category === v ? "selected" : ""}>${label}</option>`).join("")}
+            </select>
+          </div>
+          <button type="submit" class="primary-btn" ${state.submitting ? "disabled" : ""}>
+            ${state.submitting ? "Saving…" : "Save to Tricount"}
+          </button>
+        </form>
+      `;
+    }
+
+    function confirmDialog(message) {
+      return new Promise((resolve) => {
+        if (tg && tg.showConfirm) {
+          tg.showConfirm(message, (ok) => resolve(Boolean(ok)));
+        } else {
+          resolve(window.confirm(message));
+        }
+      });
+    }
+
+    function bindEvents() {
+      const refreshBtn = document.getElementById("refreshBtn");
+      if (refreshBtn) refreshBtn.onclick = () => loadData(true);
+
+      const switcher = document.getElementById("groupSwitcher");
+      if (switcher) {
+        switcher.onchange = () => {
+          state.selectedChatId = switcher.value;
+          state.selectedKey = "";
+          state.form.paidBy = "";
+          state.form.splitAmong.clear();
+          state.form._curInit = false;
+          loadData(false);
+        };
+      }
+
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.onclick = () => {
+          state.activeTab = btn.dataset.tab;
+          render();
+        };
+      });
+
+      const searchInput = document.getElementById("searchInput");
+      if (searchInput) {
+        searchInput.oninput = (e) => {
+          state.search = e.target.value;
+          const pos = e.target.selectionStart;
+          render();
+          const next = document.getElementById("searchInput");
+          if (next) {
+            next.focus();
+            next.setSelectionRange(pos, pos);
+          }
+        };
+      }
+
+      document.querySelectorAll("[data-payer]").forEach((btn) => {
+        btn.onclick = () => {
+          state.payerFilter = btn.dataset.payer;
+          render();
+        };
+      });
+
+      document.querySelectorAll("[data-toggle]").forEach((el) => {
+        el.onclick = () => {
+          const id = Number(el.dataset.toggle);
+          if (state.expandedIds.has(id)) state.expandedIds.delete(id);
+          else state.expandedIds.add(id);
+          render();
+        };
+      });
+
+      document.querySelectorAll("[data-delete]").forEach((btn) => {
+        btn.onclick = async (e) => {
+          e.stopPropagation();
+          const entryId = Number(btn.dataset.delete);
+          const desc = btn.dataset.desc || "this entry";
+          const ok = await confirmDialog(`Delete "${desc}" from Tricount?`);
+          if (!ok) return;
+          try {
+            await apiFetch("POST", {
+              action: "delete_entry",
+              chatId: state.selectedChatId || undefined,
+              tricountKey: state.selectedKey,
+              entryId,
+            });
+            showToast("Deleted entry");
+            await loadData(true);
+          } catch (err) {
+            showToast(err.message);
+          }
+        };
+      });
+
+      document.querySelectorAll("[data-settle]").forEach((btn) => {
+        btn.onclick = async () => {
+          const s = state.data.group.settlements[Number(btn.dataset.settle)];
+          if (!s) return;
+          const ok = await confirmDialog(
+            `Record that ${s.from} paid ${s.to} ${s.currency} ${fmtAmt(s.amount, s.currency)}?`
+          );
+          if (!ok) return;
+          try {
+            await apiFetch("POST", {
+              action: "create_reimbursement",
+              chatId: state.selectedChatId || undefined,
+              tricountKey: state.selectedKey,
+              fromMember: s.from,
+              toMember: s.to,
+              amount: s.amount,
+              currency: s.currency,
+              description: "Reimbursement",
+            });
+            showToast("Recorded reimbursement!");
+            await loadData(true);
+          } catch (err) {
+            showToast(err.message);
+          }
+        };
+      });
+
+      const fDesc = document.getElementById("fDesc");
+      if (fDesc) fDesc.oninput = (e) => { state.form.description = e.target.value; };
+
+      const fAmount = document.getElementById("fAmount");
+      if (fAmount) {
+        fAmount.oninput = (e) => {
+          state.form.amount = e.target.value;
+          const note = document.getElementById("convPreview");
+          const g = state.data.group;
+          const fx = state.data.activeRate;
+          const n = Number(state.form.amount);
+          if (note) {
+            if (n > 0 && state.form.currency !== g.currency && fx && fx.from === state.form.currency) {
+              note.textContent = `≈ ${g.currency} ${fmtAmt(n * fx.rate, g.currency)} @ ${fx.rate} (${fx.source})`;
+            } else if (n > 0 && state.form.splitAmong.size > 0) {
+              note.textContent = `${state.form.currency} ${fmtAmt(n / state.form.splitAmong.size, state.form.currency)} per person`;
+            } else {
+              note.textContent = "";
+            }
+          }
+        };
+      }
+
+      const fCurrency = document.getElementById("fCurrency");
+      if (fCurrency) {
+        fCurrency.onchange = (e) => {
+          state.form.currency = e.target.value;
+          render();
+        };
+      }
+
+      const fPaidBy = document.getElementById("fPaidBy");
+      if (fPaidBy) fPaidBy.onchange = (e) => { state.form.paidBy = e.target.value; };
+
+      const fCategory = document.getElementById("fCategory");
+      if (fCategory) fCategory.onchange = (e) => { state.form.category = e.target.value; };
+
+      document.querySelectorAll("[data-split]").forEach((btn) => {
+        btn.onclick = () => {
+          const m = btn.dataset.split;
+          if (state.form.splitAmong.has(m)) {
+            if (state.form.splitAmong.size > 1) state.form.splitAmong.delete(m);
+          } else {
+            state.form.splitAmong.add(m);
+          }
+          render();
+        };
+      });
+
+      const addForm = document.getElementById("addForm");
+      if (addForm) {
+        addForm.onsubmit = async (e) => {
+          e.preventDefault();
+          if (state.submitting) return;
+          state.submitting = true;
+          render();
+          try {
+            await apiFetch("POST", {
+              action: "create_expense",
+              chatId: state.selectedChatId || undefined,
+              tricountKey: state.selectedKey,
+              description: state.form.description,
+              amount: Number(state.form.amount),
+              currency: state.form.currency,
+              paidBy: state.form.paidBy,
+              splitAmong: Array.from(state.form.splitAmong),
+              category: state.form.category,
+            });
+            state.form.description = "";
+            state.form.amount = "";
+            state.activeTab = "expenses";
+            showToast("Saved to Tricount!");
+            await loadData(true);
+          } catch (err) {
+            showToast(err.message);
+          } finally {
+            state.submitting = false;
+            render();
+          }
+        };
+      }
+    }
+
+    loadData(false);
+  </script>
+</body>
+</html>
