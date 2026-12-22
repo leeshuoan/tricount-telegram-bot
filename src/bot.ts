@@ -159,6 +159,78 @@ export function resolveSenderMember(
   return undefined;
 }
 
+const COMPLEX_EXPENSE_KEYWORDS =
+  /\b(paid|pay|by|split|except|excluding|without|only|between|just|reimburse|reimbursement|repaid|sent|back|owe|owes|ratio|ratios|share|shares|yesterday|today)\b/i;
+
+function normalizeCurrencyToken(token?: string): string | null {
+  if (!token) return null;
+  const t = token.trim().toUpperCase();
+  if (t === "¥" || t === "￥" || t === "RMB" || t === "CNY" || t === "元" || t === "块") return "CNY";
+  if (t === "S$" || t === "SGD") return "SGD";
+  if (t === "US$" || t === "USD") return "USD";
+  if (t === "HK$" || t === "HKD") return "HKD";
+  if (t === "€" || t === "EUR") return "EUR";
+  if (t === "£" || t === "GBP") return "GBP";
+  if (/^[A-Z]{3}$/.test(t)) return t;
+  return null;
+}
+
+/**
+ * Fast-path parser for simple `/add <transaction_name> <amount> [currency]` commands
+ * (e.g. `/add hotpot 240`, `/add snow town taxi 180.50`, `/add changi grab 45 SGD`).
+ * Assumes the sender paid and splits equally across all members without calling Gemini.
+ * Returns null for anything complex so the caller falls back to the AI model.
+ */
+export function tryParseSimpleAdd(
+  text: string,
+  members: string[],
+  senderMember: string | undefined,
+  defaultInputCurrency: string
+): { description: string; amount: number; currency: string; paidBy: string } | null {
+  if (!senderMember) return null;
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+
+  // Fall back to AI if the message contains split/payer/multi-entry syntax or member names
+  if (COMPLEX_EXPENSE_KEYWORDS.test(trimmed) || /[,:=/]/.test(trimmed)) {
+    return null;
+  }
+  const lower = trimmed.toLowerCase();
+  for (const m of members) {
+    const escaped = m.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp(`\\b${escaped}\\b`, "i").test(lower)) {
+      return null;
+    }
+  }
+
+  // Match `<transaction_name> [symbol]<amount> [currency]`
+  const match = trimmed.match(
+    /^(.+?)\s+(¥|￥|S\$|US\$|HK\$|€|£)?(\d+(?:\.\d{1,2})?)(?:\s*(CNY|RMB|SGD|USD|HKD|JPY|EUR|GBP|MYR|THB|TWD|KRW|AUD|NZD|CAD|CHF|元|块))?$/i
+  );
+  if (!match) return null;
+
+  const description = match[1].trim();
+  const sym = match[2];
+  const amount = Number(match[3]);
+  const suffixCur = match[4];
+
+  // If the description itself still has standalone numbers (e.g. "240 CNY 44.80 SGD"), let AI handle it
+  if (!description || /\b\d+(?:\.\d+)?\b/.test(description)) return null;
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+
+  const currency =
+    normalizeCurrencyToken(suffixCur) ||
+    normalizeCurrencyToken(sym) ||
+    defaultInputCurrency.toUpperCase();
+
+  return {
+    description,
+    amount,
+    currency,
+    paidBy: senderMember,
+  };
+}
+
 function formatPreviewHtml(draft: ExpenseDraft): string {
   if (draft.kind === "delete") {
     return [
@@ -284,12 +356,12 @@ export class TricountBot {
     }
 
     if (isGroup && groupMentionedOrReplied) {
-      await this.handleTransactionRequest(msg, cleanedGroupText);
+      await this.handleTransactionRequest(msg, cleanedGroupText, true);
       return;
     }
 
     // Private DM: treat any message or photo as an expense/reimbursement request
-    await this.handleTransactionRequest(msg, rawText);
+    await this.handleTransactionRequest(msg, rawText, true);
   }
 
   private async handleCommand(
@@ -346,7 +418,8 @@ export class TricountBot {
         case "reimburse":
           await this.handleTransactionRequest(
             msg,
-            command === "reimburse" ? `Reimbursement: ${args}` : args
+            command === "reimburse" ? `Reimbursement: ${args}` : args,
+            command !== "reimburse"
           );
           break;
         default:
@@ -457,9 +530,10 @@ export class TricountBot {
       `• <code>/setcurrency CNY</code> — Change default input currency`,
       ``,
       `<b>Expense commands:</b>`,
-      `• <code>/app</code> — Open the embedded Tricount UI inside Telegram`,
+      `• <code>/add hotpot 240</code> — Quick add (assumes you paid, splits equally among everyone, skips AI)`,
+      `• <code>/add hotpot 240 except Joey</code> — Complex splits/payers automatically use AI`,
       `• Send a receipt photo with caption <code>/add</code> — defaults to you as payer, split equally among everyone`,
-      `• <code>/add 240 hotpot split everyone</code> (or @mention me!)`,
+      `• <code>/app</code> — Open the embedded Tricount UI inside Telegram`,
       `• <code>/reimburse Wei Khiang paid me 100 SGD</code>`,
       `• <code>/balances</code> — Balances &amp; settle-up transfers`,
       `• <code>/recent</code> — Recent transactions (with IDs)`,
@@ -737,7 +811,11 @@ export class TricountBot {
     });
   }
 
-  private async handleTransactionRequest(msg: TelegramMessage, text: string): Promise<void> {
+  private async handleTransactionRequest(
+    msg: TelegramMessage,
+    text: string,
+    allowFastAdd = false
+  ): Promise<void> {
     const { config, group } = await this.requireLinkedGroup(msg.chat.id);
 
     let image: { buffer: Buffer; mimeType: string } | undefined;
@@ -748,7 +826,7 @@ export class TricountBot {
 
     if (!text && !image) {
       throw new Error(
-        "Tell me what to log (e.g. /add 240 hotpot split everyone) or attach a receipt photo with /add."
+        "Tell me what to log (e.g. /add hotpot 240) or attach a receipt photo with /add."
       );
     }
 
@@ -758,16 +836,38 @@ export class TricountBot {
       msg.from?.username ||
       "Unknown";
 
-    const parsed = await this.deps.parser.parse({
-      text,
-      image,
-      members: group.members,
-      senderMember,
-      senderTelegramName,
-      defaultInputCurrency: config.defaultInputCurrency,
-      tricountCurrency: group.currency,
-      todayYmd: todaySingaporeYmd(),
-    });
+    const simple =
+      allowFastAdd && !image
+        ? tryParseSimpleAdd(text, group.members, senderMember, config.defaultInputCurrency)
+        : null;
+
+    const parsed = simple
+      ? {
+          kind: "expense" as const,
+          description: simple.description,
+          amount: simple.amount,
+          currency: simple.currency,
+          explicitBaseAmount: null,
+          paidBy: simple.paidBy,
+          reimbursementTo: null,
+          splitMode: "equal" as const,
+          splitAmong: null,
+          exactAmounts: null,
+          ratios: null,
+          date: null,
+          category: null,
+          clarificationNeeded: null,
+        }
+      : await this.deps.parser.parse({
+          text,
+          image,
+          members: group.members,
+          senderMember,
+          senderTelegramName,
+          defaultInputCurrency: config.defaultInputCurrency,
+          tricountCurrency: group.currency,
+          todayYmd: todaySingaporeYmd(),
+        });
 
     const hasValidAmount = Number.isFinite(parsed.amount) && parsed.amount > 0;
 

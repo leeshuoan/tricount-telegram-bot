@@ -583,3 +583,131 @@ describe("Telegram Mini App auth, startParam, and button builders", () => {
   });
 });
 
+import { tryParseSimpleAdd } from "../src/bot.js";
+
+describe("Fast-path /add <transaction_name> <amount> vs AI fallback", () => {
+  const members = ["Pei Ming", "Wei Khiang", "Shuoan", "Keith", "Joey"];
+
+  it("parses simple <name> <amount> [currency] without AI and falls back for complex text", () => {
+    expect(tryParseSimpleAdd("hotpot 240", members, "Shuoan", "CNY")).toEqual({
+      description: "hotpot",
+      amount: 240,
+      currency: "CNY",
+      paidBy: "Shuoan",
+    });
+    expect(tryParseSimpleAdd("snow town taxi 180.50", members, "Shuoan", "CNY")).toEqual({
+      description: "snow town taxi",
+      amount: 180.5,
+      currency: "CNY",
+      paidBy: "Shuoan",
+    });
+    expect(tryParseSimpleAdd("changi grab 45 SGD", members, "Shuoan", "CNY")).toEqual({
+      description: "changi grab",
+      amount: 45,
+      currency: "SGD",
+      paidBy: "Shuoan",
+    });
+    expect(tryParseSimpleAdd("dumplings ¥88", members, "Shuoan", "CNY")).toEqual({
+      description: "dumplings",
+      amount: 88,
+      currency: "CNY",
+      paidBy: "Shuoan",
+    });
+
+    // Complex cases must return null so the bot calls Gemini
+    expect(tryParseSimpleAdd("hotpot 240 except Joey", members, "Shuoan", "CNY")).toBeNull();
+    expect(tryParseSimpleAdd("Keith paid hotpot 240", members, "Shuoan", "CNY")).toBeNull();
+    expect(tryParseSimpleAdd("240 CNY / 44.80 SGD hotpot", members, "Shuoan", "CNY")).toBeNull();
+    expect(tryParseSimpleAdd("hotpot 240", members, undefined, "CNY")).toBeNull();
+  });
+
+  it("skips Gemini for `/add hotpot 250` and calls Gemini for `/add hotpot 250 except Joey`", async () => {
+    process.env.TELEGRAM_ALLOWED_HANDLES = "@leeshuoan";
+    const store = createMemoryStore();
+    const { api, sent } = makeMockTelegram();
+
+    const group: TricountGroup = {
+      key: "tFastPath12345",
+      id: 404,
+      title: "Harbin’27",
+      description: null,
+      currency: "SGD",
+      members,
+      memberUuids: {
+        "Pei Ming": "u1",
+        "Wei Khiang": "u2",
+        Shuoan: "u3",
+        Keith: "u4",
+        Joey: "u5",
+      },
+      entries: [],
+    };
+
+    const tricount = {
+      getTricount: vi.fn(async () => group),
+      createExpense: vi.fn(),
+      createReimbursement: vi.fn(),
+      deleteEntry: vi.fn(),
+    } as unknown as TricountClient;
+
+    const parseMock = vi.fn(async (): Promise<ParsedTransaction> => ({
+      kind: "expense",
+      description: "hotpot",
+      amount: 200,
+      currency: "CNY",
+      paidBy: "Shuoan",
+      splitMode: "equal",
+      splitAmong: ["Pei Ming", "Wei Khiang", "Shuoan", "Keith"],
+    }));
+
+    const bot = new TricountBot({
+      telegram: api,
+      tricount,
+      parser: { parse: parseMock },
+      store,
+    });
+
+    await store.saveChatConfig(-1001, {
+      tricountKey: "tFastPath12345",
+      tricountTitle: "Harbin’27",
+      tricountCurrency: "SGD",
+      defaultInputCurrency: "CNY",
+      customRates: { "CNY->SGD": 0.2 },
+      memberMap: {},
+    });
+
+    // Simple `/add hotpot 250` -> skips Gemini completely
+    await bot.handleUpdate({
+      update_id: 20,
+      message: {
+        message_id: 20,
+        chat: { id: -1001, type: "supergroup" },
+        from: { id: 42, first_name: "Shuoan", username: "leeshuoan" },
+        date: 20,
+        text: "/add hotpot 250",
+      },
+    });
+    expect(parseMock).not.toHaveBeenCalled();
+    expect(sent[sent.length - 1].text).toContain("Paid by: <b>Shuoan</b>");
+    expect(sent[sent.length - 1].text).toContain("CNY 250.00");
+    for (const m of members) {
+      expect(sent[sent.length - 1].text).toContain(`${m}: CNY 50.00 (SGD 10.00)`);
+    }
+
+    // Complex `/add hotpot 200 except Joey` -> calls Gemini
+    await bot.handleUpdate({
+      update_id: 21,
+      message: {
+        message_id: 21,
+        chat: { id: -1001, type: "supergroup" },
+        from: { id: 42, first_name: "Shuoan", username: "leeshuoan" },
+        date: 21,
+        text: "/add hotpot 200 except Joey",
+      },
+    });
+    expect(parseMock).toHaveBeenCalledTimes(1);
+    expect(sent[sent.length - 1].text).not.toContain("Joey:");
+  });
+});
+
+
