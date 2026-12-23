@@ -121,8 +121,8 @@
 
     .tabs {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
       margin-top: 10px;
       background: var(--bg-secondary);
       border: 1px solid var(--border);
@@ -135,10 +135,11 @@
       background: transparent;
       color: var(--hint);
       font-weight: 600;
-      font-size: 13px;
-      padding: 8px 6px;
+      font-size: 12px;
+      padding: 8px 4px;
       border-radius: 9px;
       cursor: pointer;
+      white-space: nowrap;
       transition: background 0.15s, color 0.15s;
     }
 
@@ -297,6 +298,7 @@
       justify-content: space-between;
       font-weight: 600;
       margin-bottom: 4px;
+      gap: 8px;
     }
 
     .pos { color: var(--green); }
@@ -336,19 +338,133 @@
       white-space: nowrap;
     }
 
+    .ghost-btn {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .kpi-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      color: var(--hint);
+      font-weight: 600;
+    }
+
+    .kpi-value {
+      font-size: 17px;
+      font-weight: 800;
+      margin-top: 3px;
+    }
+
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--hint);
+      margin-top: 2px;
+    }
+
     .form-group { margin-bottom: 12px; }
     .form-label {
-      display: block;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       font-size: 12px;
       font-weight: 600;
       color: var(--hint);
       margin-bottom: 5px;
+      gap: 8px;
     }
 
     .form-row {
       display: grid;
       grid-template-columns: 1fr 110px;
       gap: 8px;
+    }
+
+    .form-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .scan-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(59, 130, 246, 0.12);
+      border: 1px dashed rgba(59, 130, 246, 0.45);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+
+    .scan-title {
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .scan-sub {
+      font-size: 11px;
+      color: var(--hint);
+      margin-top: 1px;
+    }
+
+    .scan-pill {
+      display: inline-block;
+      margin-top: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--green);
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+
+    .seg {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--hint);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 4px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: var(--accent);
+      color: var(--accent-text);
     }
 
     .chips {
@@ -368,11 +484,105 @@
       cursor: pointer;
     }
 
+    .chip-sm {
+      padding: 4px 9px;
+      font-size: 12px;
+    }
+
     .chip.selected {
       background: var(--accent);
       color: var(--accent-text);
       border-color: transparent;
     }
+
+    .member-input-row {
+      display: grid;
+      grid-template-columns: 1fr 96px 76px;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 7px;
+    }
+
+    .member-input-row input {
+      padding: 7px 9px;
+      font-size: 13px;
+      background: var(--bg);
+    }
+
+    .member-calc {
+      font-size: 12px;
+      color: var(--hint);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .item-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 10px;
+      margin-bottom: 8px;
+    }
+
+    .item-top {
+      display: grid;
+      grid-template-columns: 1fr 86px 28px;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .item-top input {
+      padding: 7px 8px;
+      font-size: 13px;
+      background: var(--bg-secondary);
+    }
+
+    .item-orig {
+      font-size: 11px;
+      color: var(--hint);
+      margin-top: 3px;
+      padding-left: 2px;
+    }
+
+    .item-remove {
+      background: rgba(239, 68, 68, 0.14);
+      color: var(--red);
+      border: none;
+      border-radius: 7px;
+      height: 32px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .item-members {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 7px;
+    }
+
+    .summary-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 12px;
+      margin-top: 10px;
+      font-size: 12px;
+    }
+
+    .summary-head {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 700;
+      font-size: 13px;
+      margin-bottom: 6px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .status-ok { color: var(--green); font-weight: 700; }
+    .status-warn { color: var(--red); font-weight: 700; }
 
     .primary-btn {
       width: 100%;
@@ -423,6 +633,8 @@
       font-weight: 600;
       z-index: 50;
       display: none;
+      max-width: 90vw;
+      text-align: center;
     }
   </style>
 </head>
@@ -440,6 +652,7 @@
     }
 
     const urlParams = new URLSearchParams(window.location.search);
+    let nextItemId = 1;
     const state = {
       data: null,
       activeTab: "expenses",
@@ -449,12 +662,22 @@
       selectedKey: urlParams.get("key") || "",
       startParam: (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || urlParams.get("startapp") || "",
       expandedIds: new Set(),
+      rateCache: {},
+      scanning: false,
       form: {
         description: "",
         amount: "",
         currency: "CNY",
         paidBy: "",
+        date: "",
+        splitMode: "equal",
         splitAmong: new Set(),
+        percentages: {},
+        exactAmounts: {},
+        items: [],
+        taxAndService: "",
+        discount: "",
+        scanNote: "",
         category: "FOOD_AND_DRINK",
       },
       submitting: false,
@@ -465,7 +688,7 @@
       el.textContent = msg;
       el.style.display = "block";
       clearTimeout(el._t);
-      el._t = setTimeout(() => { el.style.display = "none"; }, 2600);
+      el._t = setTimeout(() => { el.style.display = "none"; }, 2800);
     }
 
     function esc(s) {
@@ -481,6 +704,165 @@
       const d = zeroDec.has((cur || "").toUpperCase()) ? 0 : 2;
       const num = Number(val || 0);
       return (Math.abs(num) < 1e-4 ? 0 : num).toFixed(d);
+    }
+
+    function getCachedRate(fromCur, toCur) {
+      const f = (fromCur || "").toUpperCase();
+      const t = (toCur || "").toUpperCase();
+      if (!f || !t) return null;
+      if (f === t) return { rate: 1, source: "same", from: f, to: t };
+      return state.rateCache[`${f}->${t}`] || null;
+    }
+
+    async function ensureRateFor(fromCur) {
+      const g = state.data && state.data.group;
+      if (!g) return;
+      const f = (fromCur || "").toUpperCase();
+      const t = g.currency.toUpperCase();
+      if (!f || f === t || state.rateCache[`${f}->${t}`]) return;
+      try {
+        const res = await apiFetch("POST", {
+          action: "get_rate",
+          chatId: state.selectedChatId || undefined,
+          tricountKey: state.selectedKey,
+          from: f,
+          to: t,
+        });
+        if (res.fx) {
+          state.rateCache[`${res.fx.from}->${res.fx.to}`] = res.fx;
+          refreshAddLivePreviews();
+        }
+      } catch {
+        // Best-effort live preview lookup
+      }
+    }
+
+    function initMemberSplitDefaults(members) {
+      if (!members || members.length === 0) return;
+      const equalPct = (100 / members.length).toFixed(1);
+      members.forEach((m, idx) => {
+        if (state.form.percentages[m] === undefined) {
+          const val =
+            idx === members.length - 1
+              ? (100 - Number(equalPct) * (members.length - 1)).toFixed(1)
+              : equalPct;
+          state.form.percentages[m] = val;
+        }
+        if (state.form.exactAmounts[m] === undefined) {
+          state.form.exactAmounts[m] = "";
+        }
+      });
+      if (state.form.items.length === 0) {
+        state.form.items.push({
+          id: nextItemId++,
+          name: "",
+          originalName: null,
+          amount: "",
+          participants: new Set(members),
+        });
+      }
+    }
+
+    function resetAddForm(g) {
+      state.form.description = "";
+      state.form.amount = "";
+      state.form.date = "";
+      state.form.splitMode = "equal";
+      state.form.splitAmong = new Set(g ? g.members : []);
+      state.form.percentages = {};
+      state.form.exactAmounts = {};
+      state.form.items = [];
+      state.form.taxAndService = "";
+      state.form.discount = "";
+      state.form.scanNote = "";
+      if (g) initMemberSplitDefaults(g.members);
+    }
+
+    function compressImageToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Could not read image file."));
+        reader.onload = () => {
+          const dataUrl = reader.result;
+          const img = new Image();
+          img.onerror = () => {
+            resolve({ base64: String(dataUrl), mimeType: file.type || "image/jpeg" });
+          };
+          img.onload = () => {
+            try {
+              const maxDim = 1600;
+              let w = img.naturalWidth || img.width;
+              let h = img.naturalHeight || img.height;
+              if (w > maxDim || h > maxDim) {
+                const scale = Math.min(maxDim / w, maxDim / h);
+                w = Math.round(w * scale);
+                h = Math.round(h * scale);
+              }
+              const canvas = document.createElement("canvas");
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext("2d");
+              ctx.fillStyle = "#ffffff";
+              ctx.fillRect(0, 0, w, h);
+              ctx.drawImage(img, 0, 0, w, h);
+              const compressed = canvas.toDataURL("image/jpeg", 0.82);
+              resolve({ base64: compressed, mimeType: "image/jpeg" });
+            } catch {
+              resolve({ base64: String(dataUrl), mimeType: file.type || "image/jpeg" });
+            }
+          };
+          img.src = dataUrl;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function computeItemizedPreview(g) {
+      const cur = state.form.currency;
+      const baseCur = g.currency;
+      const fx = getCachedRate(cur, baseCur);
+      let itemsSubtotal = 0;
+      const rawByMember = {};
+      g.members.forEach((m) => { rawByMember[m] = 0; });
+      let missingParticipants = 0;
+
+      for (const it of state.form.items) {
+        const amt = Number(it.amount);
+        if (!Number.isFinite(amt) || amt <= 0) continue;
+        itemsSubtotal += amt;
+        const people = Array.from(it.participants || []);
+        if (people.length === 0) {
+          missingParticipants++;
+          continue;
+        }
+        const share = amt / people.length;
+        for (const p of people) {
+          rawByMember[p] = (rawByMember[p] || 0) + share;
+        }
+      }
+
+      const tax = Math.max(0, Number(state.form.taxAndService) || 0);
+      const disc = Math.max(0, Number(state.form.discount) || 0);
+      const grandTotal = Math.max(0, itemsSubtotal + tax - disc);
+      const assignedSum = Object.values(rawByMember).reduce((a, b) => a + b, 0);
+
+      const shares = {};
+      for (const m of g.members) {
+        const raw = rawByMember[m] || 0;
+        shares[m] = assignedSum > 0 && grandTotal > 0 ? (grandTotal * raw) / assignedSum : 0;
+      }
+
+      return {
+        itemsSubtotal,
+        tax,
+        disc,
+        grandTotal,
+        missingParticipants,
+        shares,
+        fx,
+        cur,
+        baseCur,
+      };
     }
 
     async function apiFetch(method, body) {
@@ -520,6 +902,9 @@
             state.selectedChatId = String(data.chat.chatId);
           }
           state.selectedKey = data.group.key;
+          if (data.activeRate && data.activeRate.from && data.activeRate.to) {
+            state.rateCache[`${data.activeRate.from}->${data.activeRate.to}`] = data.activeRate;
+          }
           if (!state.form.paidBy) {
             state.form.paidBy = (data.viewer && data.viewer.memberName) || data.group.members[0] || "";
           }
@@ -530,6 +915,7 @@
             state.form.currency = data.chat.defaultInputCurrency;
             state.form._curInit = true;
           }
+          initMemberSplitDefaults(data.group.members);
         }
         render();
       } catch (err) {
@@ -597,8 +983,9 @@
             </div>
           </div>
           <div class="tabs">
-            <button class="tab-btn ${state.activeTab === "expenses" ? "active" : ""}" data-tab="expenses">Expenses (${g.entries.length})</button>
+            <button class="tab-btn ${state.activeTab === "expenses" ? "active" : ""}" data-tab="expenses">Expenses</button>
             <button class="tab-btn ${state.activeTab === "balances" ? "active" : ""}" data-tab="balances">Balances</button>
+            <button class="tab-btn ${state.activeTab === "stats" ? "active" : ""}" data-tab="stats">Stats</button>
             <button class="tab-btn ${state.activeTab === "add" ? "active" : ""}" data-tab="add">+ Add</button>
           </div>
         </div>
@@ -608,6 +995,9 @@
         </div>
         <div class="section ${state.activeTab === "balances" ? "active" : ""}" id="tab-balances">
           ${renderBalances(g)}
+        </div>
+        <div class="section ${state.activeTab === "stats" ? "active" : ""}" id="tab-stats">
+          ${renderStats(g, data.stats)}
         </div>
         <div class="section ${state.activeTab === "add" ? "active" : ""}" id="tab-add">
           ${renderAddForm(g, data)}
@@ -741,26 +1131,171 @@
       `;
     }
 
-    function renderAddForm(g, data) {
-      const fx = data.activeRate;
-      const amtNum = Number(state.form.amount);
-      let convText = "";
-      if (amtNum > 0 && state.form.currency !== g.currency && fx && fx.from === state.form.currency) {
-        convText = `≈ ${g.currency} ${fmtAmt(amtNum * fx.rate, g.currency)} @ ${fx.rate} (${fx.source})`;
-      } else if (amtNum > 0 && state.form.splitAmong.size > 0) {
-        convText = `${state.form.currency} ${fmtAmt(amtNum / state.form.splitAmong.size, state.form.currency)} per person`;
+    function renderStats(g, stats) {
+      if (!stats || stats.expenseCount === 0) {
+        return `<div class="center-box">No expenses logged yet. Add one in <b>+ Add</b> to see trip stats!</div>`;
       }
+      const cur = stats.currency;
 
-      const currencies = [...new Set([data.chat?.defaultInputCurrency || "CNY", g.currency, "CNY", "SGD", "USD", "JPY", "EUR"])];
-      const memberOptions = g.members
-        .map((m) => `<option value="${esc(m)}" ${state.form.paidBy === m ? "selected" : ""}>${esc(m)}</option>`)
+      const catHtml = stats.categories
+        .map(
+          (c) => `
+            <div class="bal-row">
+              <div class="bal-top">
+                <span>${c.emoji} ${esc(c.label)} <span style="color:var(--hint);font-weight:500;">(${c.count})</span></span>
+                <span>${esc(cur)} ${fmtAmt(c.amount, cur)} <span style="color:var(--hint);font-weight:500;">${c.percent}%</span></span>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill" style="width:${Math.max(3, c.percent)}%;background:var(--accent);"></div>
+              </div>
+            </div>`
+        )
         .join("");
 
-      const splitChips = g.members
-        .map(
-          (m) =>
-            `<button type="button" class="chip ${state.form.splitAmong.has(m) ? "selected" : ""}" data-split="${esc(m)}">${esc(m)}</button>`
-        )
+      const maxPaid = Math.max(1, ...stats.members.map((m) => m.paid));
+      const membersHtml = stats.members
+        .map((m, idx) => {
+          const pct = Math.round((m.paid / maxPaid) * 100);
+          const badge = idx === 0 && m.paid > 0 ? "🥇 " : idx === 1 && m.paid > 0 ? "🥈 " : idx === 2 && m.paid > 0 ? "🥉 " : "";
+          return `
+            <div class="bal-row">
+              <div class="bal-top">
+                <span>${badge}${esc(m.member)}</span>
+                <span>${esc(cur)} ${fmtAmt(m.paid, cur)}</span>
+              </div>
+              <div style="font-size:11px;color:var(--hint);margin-bottom:4px;">
+                Own share: ${esc(cur)} ${fmtAmt(m.consumed, cur)} · ${m.expenseCount} expense${m.expenseCount === 1 ? "" : "s"} paid
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill" style="width:${pct}%;background:var(--green);"></div>
+              </div>
+            </div>`;
+        })
+        .join("");
+
+      const todaySub =
+        stats.todayCount > 0
+          ? `${stats.todayCount} expense${stats.todayCount === 1 ? "" : "s"} (${stats.todayDate})`
+          : stats.latestDate
+            ? `Last: ${stats.latestDate} (${cur} ${fmtAmt(stats.latestDateSpent, cur)})`
+            : "None today";
+
+      return `
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Today's Spend</div>
+            <div class="kpi-value">${esc(cur)} ${fmtAmt(stats.todaySpent, cur)}</div>
+            <div class="kpi-sub">${esc(todaySub)}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Per Person / Day</div>
+            <div class="kpi-value">${esc(cur)} ${fmtAmt(stats.avgPerPersonPerDay, cur)}</div>
+            <div class="kpi-sub">${stats.memberCount} members</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Avg / Day (Group)</div>
+            <div class="kpi-value">${esc(cur)} ${fmtAmt(stats.avgPerDay, cur)}</div>
+            <div class="kpi-sub">${stats.spanDays || 1} day${(stats.spanDays || 1) === 1 ? "" : "s"} (${stats.activeDays} active)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Total Per Person</div>
+            <div class="kpi-value">${esc(cur)} ${fmtAmt(stats.avgPerPerson, cur)}</div>
+            <div class="kpi-sub">${stats.expenseCount} expenses</div>
+          </div>
+        </div>
+        <div class="card">
+          <div style="font-weight:700;margin-bottom:10px;">By Category</div>
+          ${catHtml}
+        </div>
+        <div class="card">
+          <div style="font-weight:700;margin-bottom:10px;">Who's Fronting the Most Cash</div>
+          ${membersHtml}
+        </div>
+      `;
+    }
+
+    function buildConversionNote(g, totalAmount) {
+      const fx = getCachedRate(state.form.currency, g.currency);
+      if (totalAmount > 0 && state.form.currency !== g.currency && fx) {
+        return `≈ ${g.currency} ${fmtAmt(totalAmount * fx.rate, g.currency)} @ ${fx.rate} (${fx.source})`;
+      }
+      if (totalAmount > 0 && state.form.splitMode === "equal" && state.form.splitAmong.size > 0) {
+        return `${state.form.currency} ${fmtAmt(totalAmount / state.form.splitAmong.size, state.form.currency)} per person`;
+      }
+      return "";
+    }
+
+    function renderItemsSummaryHtml(g) {
+      const p = computeItemizedPreview(g);
+      const rows = g.members
+        .map((m) => {
+          const v = p.shares[m] || 0;
+          const basePart =
+            p.cur !== p.baseCur && p.fx && v > 0
+              ? ` <span style="color:var(--hint);">(≈ ${esc(p.baseCur)} ${fmtAmt(v * p.fx.rate, p.baseCur)})</span>`
+              : "";
+          return `<div class="split-row"><span>${esc(m)}</span><span><b>${esc(p.cur)} ${fmtAmt(v, p.cur)}</b>${basePart}</span></div>`;
+        })
+        .join("");
+
+      const grandBase =
+        p.cur !== p.baseCur && p.fx && p.grandTotal > 0
+          ? ` <span style="color:var(--hint);font-weight:500;">(≈ ${esc(p.baseCur)} ${fmtAmt(p.grandTotal * p.fx.rate, p.baseCur)})</span>`
+          : "";
+
+      const warnHtml =
+        p.missingParticipants > 0
+          ? `<div class="status-warn" style="margin-bottom:6px;">⚠️ ${p.missingParticipants} item(s) have nobody selected</div>`
+          : "";
+
+      const extrasParts = [];
+      if (p.tax > 0) extrasParts.push(`+${fmtAmt(p.tax, p.cur)} tax/svc`);
+      if (p.disc > 0) extrasParts.push(`−${fmtAmt(p.disc, p.cur)} discount`);
+      const extrasLine =
+        extrasParts.length > 0
+          ? `<div style="color:var(--hint);margin-bottom:6px;">Subtotal ${esc(p.cur)} ${fmtAmt(p.itemsSubtotal, p.cur)} · ${esc(extrasParts.join(" · "))} (prorated)</div>`
+          : "";
+
+      return `
+        <div class="summary-head">
+          <span>Bill Total</span>
+          <span>${esc(p.cur)} ${fmtAmt(p.grandTotal, p.cur)}${grandBase}</span>
+        </div>
+        ${warnHtml}
+        ${extrasLine}
+        ${rows}
+      `;
+    }
+
+    function renderAddForm(g, data) {
+      const mode = state.form.splitMode;
+      const itemPreview = mode === "items" ? computeItemizedPreview(g) : null;
+      const effectiveTotal = mode === "items" ? itemPreview.grandTotal : Number(state.form.amount) || 0;
+      const convText = buildConversionNote(g, effectiveTotal);
+
+      const currencies = [
+        ...new Set([
+          state.form.currency,
+          data.chat?.defaultInputCurrency || "CNY",
+          g.currency,
+          "CNY",
+          "SGD",
+          "JPY",
+          "KRW",
+          "THB",
+          "USD",
+          "EUR",
+          "GBP",
+          "HKD",
+          "TWD",
+          "MYR",
+          "AUD",
+          "VND",
+        ]),
+      ];
+
+      const memberOptions = g.members
+        .map((m) => `<option value="${esc(m)}" ${state.form.paidBy === m ? "selected" : ""}>${esc(m)}</option>`)
         .join("");
 
       const categories = [
@@ -770,44 +1305,251 @@
         ["ENTERTAINMENT", "Entertainment"],
         ["GROCERIES", "Groceries"],
         ["SHOPPING", "Shopping"],
+        ["HEALTHCARE", "Healthcare"],
         ["OTHER", "Other"],
       ];
 
+      let splitSectionHtml = "";
+      if (mode === "equal") {
+        const splitChips = g.members
+          .map(
+            (m) =>
+              `<button type="button" class="chip ${state.form.splitAmong.has(m) ? "selected" : ""}" data-split="${esc(m)}">${esc(m)}</button>`
+          )
+          .join("");
+        splitSectionHtml = `
+          <div class="form-group">
+            <div class="form-label">
+              <span>Split equally among (${state.form.splitAmong.size}/${g.members.length})</span>
+              <button type="button" class="ghost-btn" id="equalAllBtn">Select all</button>
+            </div>
+            <div class="chips">${splitChips}</div>
+          </div>`;
+      } else if (mode === "percentage") {
+        const pctSum = g.members.reduce((s, m) => s + (Number(state.form.percentages[m]) || 0), 0);
+        const pctOk = Math.abs(pctSum - 100) <= 0.15;
+        const statusHtml = pctOk
+          ? `<span class="status-ok">100% ✓</span>`
+          : `<span class="status-warn">${pctSum.toFixed(1)}% (${(100 - pctSum).toFixed(1)}% left)</span>`;
+        const rows = g.members
+          .map((m) => {
+            const pctVal = Number(state.form.percentages[m]) || 0;
+            const shareAmt = effectiveTotal > 0 ? (effectiveTotal * pctVal) / 100 : 0;
+            return `
+              <div class="member-input-row">
+                <span>${esc(m)}</span>
+                <input type="number" step="0.1" min="0" max="100" inputmode="decimal" data-pct-member="${esc(m)}" placeholder="0%" value="${esc(state.form.percentages[m] ?? "")}" />
+                <span class="member-calc" data-pct-calc="${esc(m)}">${effectiveTotal > 0 ? `${esc(state.form.currency)} ${fmtAmt(shareAmt, state.form.currency)}` : `${pctVal}%`}</span>
+              </div>`;
+          })
+          .join("");
+        splitSectionHtml = `
+          <div class="form-group">
+            <div class="form-label">
+              <span>Split by % · <span id="pctSummary">${statusHtml}</span></span>
+              <button type="button" class="ghost-btn" id="pctEvenBtn">Equal %</button>
+            </div>
+            ${rows}
+          </div>`;
+      } else if (mode === "exact") {
+        const exactSum = g.members.reduce((s, m) => s + (Number(state.form.exactAmounts[m]) || 0), 0);
+        const diff = effectiveTotal - exactSum;
+        const ok = effectiveTotal > 0 && Math.abs(diff) <= 0.02;
+        const statusHtml = ok
+          ? `<span class="status-ok">Matched ✓</span>`
+          : `<span class="status-warn">${diff >= 0 ? `${fmtAmt(diff, state.form.currency)} left` : `${fmtAmt(-diff, state.form.currency)} over`}</span>`;
+        const rows = g.members
+          .map(
+            (m) => `
+              <div class="member-input-row">
+                <span>${esc(m)}</span>
+                <input type="number" step="0.01" min="0" inputmode="decimal" data-exact-member="${esc(m)}" placeholder="0.00" value="${esc(state.form.exactAmounts[m] ?? "")}" />
+                <span class="member-calc">${esc(state.form.currency)}</span>
+              </div>`
+          )
+          .join("");
+        splitSectionHtml = `
+          <div class="form-group">
+            <div class="form-label">
+              <span>Exact amounts · <span id="exactSummary">${statusHtml}</span></span>
+              <button type="button" class="ghost-btn" id="exactEvenBtn">Fill equal</button>
+            </div>
+            ${rows}
+          </div>`;
+      } else {
+        const itemCards = state.form.items
+          .map((it) => {
+            const allSelected = g.members.every((m) => it.participants.has(m));
+            const memberChips = g.members
+              .map(
+                (m) =>
+                  `<button type="button" class="chip chip-sm ${it.participants.has(m) ? "selected" : ""}" data-item-id="${it.id}" data-item-member="${esc(m)}">${esc(m)}</button>`
+              )
+              .join("");
+            return `
+              <div class="item-card">
+                <div class="item-top">
+                  <input type="text" data-item-name="${it.id}" placeholder="Dish / item name" value="${esc(it.name)}" />
+                  <input type="number" step="0.01" min="0" inputmode="decimal" data-item-amount="${it.id}" placeholder="0.00" value="${esc(it.amount)}" />
+                  <button type="button" class="item-remove" data-item-remove="${it.id}" title="Remove item">×</button>
+                </div>
+                ${it.originalName ? `<div class="item-orig">${esc(it.originalName)}</div>` : ""}
+                <div class="item-members">
+                  <button type="button" class="chip chip-sm ${allSelected ? "selected" : ""}" data-item-all="${it.id}">All</button>
+                  ${memberChips}
+                </div>
+              </div>`;
+          })
+          .join("");
+
+        splitSectionHtml = `
+          <div class="form-group">
+            <div class="form-label">
+              <span>Tap who shared each item</span>
+              <button type="button" class="ghost-btn" id="addItemBtn">+ Add item</button>
+            </div>
+            ${itemCards}
+            <div class="form-row-2" style="margin-top:8px;">
+              <div>
+                <div class="form-label" style="margin-bottom:3px;">Tax / Service (+)</div>
+                <input type="number" step="0.01" min="0" inputmode="decimal" id="fTax" placeholder="0.00" value="${esc(state.form.taxAndService)}" />
+              </div>
+              <div>
+                <div class="form-label" style="margin-bottom:3px;">Discount (−)</div>
+                <input type="number" step="0.01" min="0" inputmode="decimal" id="fDiscount" placeholder="0.00" value="${esc(state.form.discount)}" />
+              </div>
+            </div>
+            <div class="summary-box" id="itemsSummary">
+              ${renderItemsSummaryHtml(g)}
+            </div>
+          </div>`;
+      }
+
       return `
         <form id="addForm" class="card">
+          <div class="scan-banner">
+            <div>
+              <div class="scan-title">📷 Receipt "Who Ate What" Scanner</div>
+              <div class="scan-sub">Any language · auto-translates dishes, tax &amp; discounts</div>
+              ${state.form.scanNote ? `<span class="scan-pill">✓ ${esc(state.form.scanNote)}</span>` : ""}
+            </div>
+            <input type="file" id="receiptFileInput" accept="image/*" hidden />
+            <button type="button" class="small-btn" id="scanReceiptBtn" ${state.scanning ? "disabled" : ""}>
+              ${state.scanning ? "Scanning…" : "Scan Bill"}
+            </button>
+          </div>
+
           <div class="form-group">
             <label class="form-label">Description</label>
-            <input type="text" id="fDesc" placeholder="e.g. Hotpot dinner" value="${esc(state.form.description)}" required />
+            <input type="text" id="fDesc" placeholder="e.g. Dinner, Taxi, Groceries" value="${esc(state.form.description)}" required />
           </div>
+
           <div class="form-group">
-            <label class="form-label">Amount & Currency</label>
+            <label class="form-label">
+              <span>${mode === "items" ? "Total (auto from items) & Currency" : "Amount & Currency"}</span>
+            </label>
             <div class="form-row">
-              <input type="number" step="0.01" min="0.01" inputmode="decimal" id="fAmount" placeholder="0.00" value="${esc(state.form.amount)}" required />
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                inputmode="decimal"
+                id="fAmount"
+                placeholder="0.00"
+                value="${mode === "items" ? (effectiveTotal > 0 ? esc(fmtAmt(effectiveTotal, state.form.currency)) : "") : esc(state.form.amount)}"
+                ${mode === "items" ? "readonly" : "required"}
+              />
               <select id="fCurrency">
                 ${currencies.map((c) => `<option value="${esc(c)}" ${state.form.currency === c ? "selected" : ""}>${esc(c)}</option>`).join("")}
               </select>
             </div>
             <div class="preview-note" id="convPreview">${esc(convText)}</div>
           </div>
+
           <div class="form-group">
-            <label class="form-label">Paid by</label>
-            <select id="fPaidBy">${memberOptions}</select>
+            <div class="form-row-2">
+              <div>
+                <label class="form-label">Paid by</label>
+                <select id="fPaidBy">${memberOptions}</select>
+              </div>
+              <div>
+                <label class="form-label">Category</label>
+                <select id="fCategory">
+                  ${categories.map(([v, label]) => `<option value="${v}" ${state.form.category === v ? "selected" : ""}>${label}</option>`).join("")}
+                </select>
+              </div>
+            </div>
           </div>
+
           <div class="form-group">
-            <label class="form-label">Split equally among (${state.form.splitAmong.size}/${g.members.length})</label>
-            <div class="chips">${splitChips}</div>
+            <label class="form-label">Split Mode</label>
+            <div class="seg">
+              <button type="button" class="seg-btn ${mode === "equal" ? "active" : ""}" data-split-mode="equal">Equal</button>
+              <button type="button" class="seg-btn ${mode === "percentage" ? "active" : ""}" data-split-mode="percentage">By %</button>
+              <button type="button" class="seg-btn ${mode === "exact" ? "active" : ""}" data-split-mode="exact">Exact</button>
+              <button type="button" class="seg-btn ${mode === "items" ? "active" : ""}" data-split-mode="items">Items</button>
+            </div>
           </div>
-          <div class="form-group">
-            <label class="form-label">Category</label>
-            <select id="fCategory">
-              ${categories.map(([v, label]) => `<option value="${v}" ${state.form.category === v ? "selected" : ""}>${label}</option>`).join("")}
-            </select>
-          </div>
-          <button type="submit" class="primary-btn" ${state.submitting ? "disabled" : ""}>
+
+          ${splitSectionHtml}
+
+          <button type="submit" class="primary-btn" ${state.submitting || state.scanning ? "disabled" : ""}>
             ${state.submitting ? "Saving…" : "Save to Tricount"}
           </button>
         </form>
       `;
+    }
+
+    function refreshAddLivePreviews() {
+      const g = state.data && state.data.group;
+      if (!g) return;
+      const mode = state.form.splitMode;
+      const cur = state.form.currency;
+
+      if (mode === "items") {
+        const p = computeItemizedPreview(g);
+        const fAmt = document.getElementById("fAmount");
+        if (fAmt) fAmt.value = p.grandTotal > 0 ? fmtAmt(p.grandTotal, cur) : "";
+        const conv = document.getElementById("convPreview");
+        if (conv) conv.textContent = buildConversionNote(g, p.grandTotal);
+        const box = document.getElementById("itemsSummary");
+        if (box) box.innerHTML = renderItemsSummaryHtml(g);
+        return;
+      }
+
+      const amt = Number(state.form.amount) || 0;
+      const conv = document.getElementById("convPreview");
+      if (conv) conv.textContent = buildConversionNote(g, amt);
+
+      if (mode === "percentage") {
+        const pctSum = g.members.reduce((s, m) => s + (Number(state.form.percentages[m]) || 0), 0);
+        const ok = Math.abs(pctSum - 100) <= 0.15;
+        const el = document.getElementById("pctSummary");
+        if (el) {
+          el.innerHTML = ok
+            ? `<span class="status-ok">100% ✓</span>`
+            : `<span class="status-warn">${pctSum.toFixed(1)}% (${(100 - pctSum).toFixed(1)}% left)</span>`;
+        }
+        g.members.forEach((m) => {
+          const calc = document.querySelector(`[data-pct-calc="${CSS.escape(m)}"]`);
+          if (calc) {
+            const pv = Number(state.form.percentages[m]) || 0;
+            calc.textContent = amt > 0 ? `${cur} ${fmtAmt((amt * pv) / 100, cur)}` : `${pv}%`;
+          }
+        });
+      }
+
+      if (mode === "exact") {
+        const exactSum = g.members.reduce((s, m) => s + (Number(state.form.exactAmounts[m]) || 0), 0);
+        const diff = amt - exactSum;
+        const ok = amt > 0 && Math.abs(diff) <= 0.02;
+        const el = document.getElementById("exactSummary");
+        if (el) {
+          el.innerHTML = ok
+            ? `<span class="status-ok">Matched ✓</span>`
+            : `<span class="status-warn">${diff >= 0 ? `${fmtAmt(diff, cur)} left` : `${fmtAmt(-diff, cur)} over`}</span>`;
+        }
+      }
     }
 
     function confirmDialog(message) {
@@ -821,6 +1563,7 @@
     }
 
     function bindEvents() {
+      const g = state.data && state.data.group;
       const refreshBtn = document.getElementById("refreshBtn");
       if (refreshBtn) refreshBtn.onclick = () => loadData(true);
 
@@ -830,8 +1573,8 @@
           state.selectedChatId = switcher.value;
           state.selectedKey = "";
           state.form.paidBy = "";
-          state.form.splitAmong.clear();
           state.form._curInit = false;
+          resetAddForm(null);
           loadData(false);
         };
       }
@@ -922,6 +1665,54 @@
         };
       });
 
+      const scanBtn = document.getElementById("scanReceiptBtn");
+      const fileInput = document.getElementById("receiptFileInput");
+      if (scanBtn && fileInput) {
+        scanBtn.onclick = () => fileInput.click();
+        fileInput.onchange = async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file || !g) return;
+          state.scanning = true;
+          render();
+          try {
+            const { base64, mimeType } = await compressImageToBase64(file);
+            const res = await apiFetch("POST", {
+              action: "scan_receipt",
+              chatId: state.selectedChatId || undefined,
+              tricountKey: state.selectedKey,
+              imageBase64: base64,
+              mimeType,
+            });
+            const r = res.receipt;
+            if (res.fx && res.fx.from && res.fx.to) {
+              state.rateCache[`${res.fx.from}->${res.fx.to}`] = res.fx;
+            }
+            state.form.description = r.merchant || state.form.description;
+            state.form.currency = r.currency || state.form.currency;
+            state.form.category = r.category || state.form.category;
+            state.form.date = r.date || "";
+            state.form.taxAndService = r.taxAndService > 0 ? String(r.taxAndService) : "";
+            state.form.discount = r.discount > 0 ? String(r.discount) : "";
+            state.form.items = (r.items || []).map((it) => ({
+              id: nextItemId++,
+              name: it.quantity > 1 ? `${it.englishName} (×${it.quantity})` : it.englishName,
+              originalName: it.originalName || null,
+              amount: String(it.amount),
+              participants: new Set(g.members),
+            }));
+            state.form.splitMode = "items";
+            const langPrefix = r.detectedLanguage ? `${r.detectedLanguage} receipt · ` : "";
+            state.form.scanNote = `${langPrefix}${state.form.items.length} item${state.form.items.length === 1 ? "" : "s"}`;
+            showToast(`Scanned ${state.form.items.length} item(s)! Tap who shared each.`);
+          } catch (err) {
+            showToast(err.message || "Could not scan receipt");
+          } finally {
+            state.scanning = false;
+            render();
+          }
+        };
+      }
+
       const fDesc = document.getElementById("fDesc");
       if (fDesc) fDesc.oninput = (e) => { state.form.description = e.target.value; };
 
@@ -929,27 +1720,16 @@
       if (fAmount) {
         fAmount.oninput = (e) => {
           state.form.amount = e.target.value;
-          const note = document.getElementById("convPreview");
-          const g = state.data.group;
-          const fx = state.data.activeRate;
-          const n = Number(state.form.amount);
-          if (note) {
-            if (n > 0 && state.form.currency !== g.currency && fx && fx.from === state.form.currency) {
-              note.textContent = `≈ ${g.currency} ${fmtAmt(n * fx.rate, g.currency)} @ ${fx.rate} (${fx.source})`;
-            } else if (n > 0 && state.form.splitAmong.size > 0) {
-              note.textContent = `${state.form.currency} ${fmtAmt(n / state.form.splitAmong.size, state.form.currency)} per person`;
-            } else {
-              note.textContent = "";
-            }
-          }
+          refreshAddLivePreviews();
         };
       }
 
       const fCurrency = document.getElementById("fCurrency");
       if (fCurrency) {
-        fCurrency.onchange = (e) => {
+        fCurrency.onchange = async (e) => {
           state.form.currency = e.target.value;
           render();
+          await ensureRateFor(state.form.currency);
         };
       }
 
@@ -958,6 +1738,14 @@
 
       const fCategory = document.getElementById("fCategory");
       if (fCategory) fCategory.onchange = (e) => { state.form.category = e.target.value; };
+
+      document.querySelectorAll("[data-split-mode]").forEach((btn) => {
+        btn.onclick = () => {
+          state.form.splitMode = btn.dataset.splitMode;
+          if (g) initMemberSplitDefaults(g.members);
+          render();
+        };
+      });
 
       document.querySelectorAll("[data-split]").forEach((btn) => {
         btn.onclick = () => {
@@ -970,28 +1758,189 @@
           render();
         };
       });
+      const equalAllBtn = document.getElementById("equalAllBtn");
+      if (equalAllBtn && g) {
+        equalAllBtn.onclick = () => {
+          state.form.splitAmong = new Set(g.members);
+          render();
+        };
+      }
+
+      document.querySelectorAll("[data-pct-member]").forEach((inp) => {
+        inp.oninput = (e) => {
+          state.form.percentages[inp.dataset.pctMember] = e.target.value;
+          refreshAddLivePreviews();
+        };
+      });
+      const pctEvenBtn = document.getElementById("pctEvenBtn");
+      if (pctEvenBtn && g) {
+        pctEvenBtn.onclick = () => {
+          const even = (100 / g.members.length).toFixed(1);
+          g.members.forEach((m, idx) => {
+            state.form.percentages[m] =
+              idx === g.members.length - 1
+                ? (100 - Number(even) * (g.members.length - 1)).toFixed(1)
+                : even;
+          });
+          render();
+        };
+      }
+
+      document.querySelectorAll("[data-exact-member]").forEach((inp) => {
+        inp.oninput = (e) => {
+          state.form.exactAmounts[inp.dataset.exactMember] = e.target.value;
+          refreshAddLivePreviews();
+        };
+      });
+      const exactEvenBtn = document.getElementById("exactEvenBtn");
+      if (exactEvenBtn && g) {
+        exactEvenBtn.onclick = () => {
+          const total = Number(state.form.amount) || 0;
+          if (total <= 0) {
+            showToast("Enter the total amount first");
+            return;
+          }
+          const each = Number((total / g.members.length).toFixed(2));
+          g.members.forEach((m, idx) => {
+            const v =
+              idx === g.members.length - 1
+                ? Number((total - each * (g.members.length - 1)).toFixed(2))
+                : each;
+            state.form.exactAmounts[m] = String(v);
+          });
+          render();
+        };
+      }
+
+      const addItemBtn = document.getElementById("addItemBtn");
+      if (addItemBtn && g) {
+        addItemBtn.onclick = () => {
+          state.form.items.push({
+            id: nextItemId++,
+            name: "",
+            originalName: null,
+            amount: "",
+            participants: new Set(g.members),
+          });
+          render();
+        };
+      }
+      document.querySelectorAll("[data-item-name]").forEach((inp) => {
+        inp.oninput = (e) => {
+          const it = state.form.items.find((x) => x.id === Number(inp.dataset.itemName));
+          if (it) it.name = e.target.value;
+        };
+      });
+      document.querySelectorAll("[data-item-amount]").forEach((inp) => {
+        inp.oninput = (e) => {
+          const it = state.form.items.find((x) => x.id === Number(inp.dataset.itemAmount));
+          if (it) {
+            it.amount = e.target.value;
+            refreshAddLivePreviews();
+          }
+        };
+      });
+      document.querySelectorAll("[data-item-remove]").forEach((btn) => {
+        btn.onclick = () => {
+          const id = Number(btn.dataset.itemRemove);
+          state.form.items = state.form.items.filter((x) => x.id !== id);
+          if (state.form.items.length === 0 && g) {
+            state.form.items.push({
+              id: nextItemId++,
+              name: "",
+              originalName: null,
+              amount: "",
+              participants: new Set(g.members),
+            });
+          }
+          render();
+        };
+      });
+      document.querySelectorAll("[data-item-member]").forEach((btn) => {
+        btn.onclick = () => {
+          const id = Number(btn.dataset.itemId);
+          const m = btn.dataset.itemMember;
+          const it = state.form.items.find((x) => x.id === id);
+          if (!it) return;
+          if (it.participants.has(m)) it.participants.delete(m);
+          else it.participants.add(m);
+          render();
+        };
+      });
+      document.querySelectorAll("[data-item-all]").forEach((btn) => {
+        btn.onclick = () => {
+          const id = Number(btn.dataset.itemAll);
+          const it = state.form.items.find((x) => x.id === id);
+          if (!it || !g) return;
+          const allSelected = g.members.every((m) => it.participants.has(m));
+          it.participants = allSelected ? new Set() : new Set(g.members);
+          render();
+        };
+      });
+
+      const fTax = document.getElementById("fTax");
+      if (fTax) {
+        fTax.oninput = (e) => {
+          state.form.taxAndService = e.target.value;
+          refreshAddLivePreviews();
+        };
+      }
+      const fDiscount = document.getElementById("fDiscount");
+      if (fDiscount) {
+        fDiscount.oninput = (e) => {
+          state.form.discount = e.target.value;
+          refreshAddLivePreviews();
+        };
+      }
 
       const addForm = document.getElementById("addForm");
       if (addForm) {
         addForm.onsubmit = async (e) => {
           e.preventDefault();
-          if (state.submitting) return;
+          if (state.submitting || state.scanning || !g) return;
+
+          const payload = {
+            action: "create_expense",
+            chatId: state.selectedChatId || undefined,
+            tricountKey: state.selectedKey,
+            description: state.form.description,
+            currency: state.form.currency,
+            paidBy: state.form.paidBy,
+            category: state.form.category,
+            date: state.form.date || undefined,
+            splitMode: state.form.splitMode,
+          };
+
+          if (state.form.splitMode === "equal") {
+            payload.amount = Number(state.form.amount);
+            payload.splitAmong = Array.from(state.form.splitAmong);
+          } else if (state.form.splitMode === "percentage") {
+            payload.amount = Number(state.form.amount);
+            payload.percentages = Object.fromEntries(
+              g.members.map((m) => [m, Number(state.form.percentages[m]) || 0])
+            );
+          } else if (state.form.splitMode === "exact") {
+            payload.amount = Number(state.form.amount);
+            payload.exactAmounts = Object.fromEntries(
+              g.members.map((m) => [m, Number(state.form.exactAmounts[m]) || 0])
+            );
+          } else if (state.form.splitMode === "items") {
+            payload.items = state.form.items
+              .filter((it) => Number(it.amount) > 0)
+              .map((it) => ({
+                name: it.name,
+                amount: Number(it.amount),
+                participants: Array.from(it.participants),
+              }));
+            payload.taxAndService = Number(state.form.taxAndService) || 0;
+            payload.discount = Number(state.form.discount) || 0;
+          }
+
           state.submitting = true;
           render();
           try {
-            await apiFetch("POST", {
-              action: "create_expense",
-              chatId: state.selectedChatId || undefined,
-              tricountKey: state.selectedKey,
-              description: state.form.description,
-              amount: Number(state.form.amount),
-              currency: state.form.currency,
-              paidBy: state.form.paidBy,
-              splitAmong: Array.from(state.form.splitAmong),
-              category: state.form.category,
-            });
-            state.form.description = "";
-            state.form.amount = "";
+            await apiFetch("POST", payload);
+            resetAddForm(g);
             state.activeTab = "expenses";
             showToast("Saved to Tricount!");
             await loadData(true);

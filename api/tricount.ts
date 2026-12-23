@@ -1,6 +1,9 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { resolveSenderMember } from "../src/bot.js";
 import { resolveExchangeRate } from "../src/fx.js";
+import { GeminiTransactionParser } from "../src/gemini.js";
+import { computeSplitAllocations, type MiniAppSplitMode } from "../src/split.js";
+import { computeTripStats } from "../src/stats.js";
 import { defaultChatConfig, getStore } from "../src/store.js";
 import { isActiveChatMember, TelegramClient } from "../src/telegram.js";
 import {
@@ -9,7 +12,6 @@ import {
   decimalsForCurrency,
   matchMember,
   parseTricountKey,
-  splitAmountExact,
   TricountClient,
 } from "../src/tricount.js";
 import type { ChatConfig } from "../src/types.js";
@@ -162,12 +164,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const group = await tricount.getTricount(resolved.tricountKey);
       const balances = computeBalances(group);
       const settlements = computeSettlements(group);
-      const totalSpent = Number(
-        group.entries
-          .filter((e) => e.type !== "BALANCE")
-          .reduce((sum, e) => sum + e.amountRegistry, 0)
-          .toFixed(decimalsForCurrency(group.currency))
-      );
+      const stats = computeTripStats(group, todaySingaporeYmd());
+      const totalSpent = stats.totalSpent;
 
       let activeRate: { rate: number; source: "same" | "custom" | "live"; from: string; to: string } | null =
         null;
@@ -199,6 +197,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         },
         activeRate,
         linkedChats: visibleLinkedChats,
+        stats,
         group: {
           key: group.key,
           title: group.title,
@@ -249,6 +248,60 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       const group = await tricount.getTricount(resolved.tricountKey);
       const baseCur = group.currency.toUpperCase();
+
+      if (action === "get_rate") {
+        const fromCur = String(body.from || resolved.config.defaultInputCurrency || baseCur)
+          .trim()
+          .toUpperCase();
+        const toCur = String(body.to || baseCur)
+          .trim()
+          .toUpperCase();
+        const fx = await resolveExchangeRate(fromCur, toCur, resolved.config.customRates);
+        res.status(200).json({ ok: true, fx });
+        return;
+      }
+
+      if (action === "scan_receipt") {
+        const rawBase64 = String(body.imageBase64 ?? "").trim();
+        if (!rawBase64) {
+          res.status(400).json({ ok: false, error: "Missing receipt image." });
+          return;
+        }
+        const cleanedBase64 = rawBase64.replace(/^data:[^;]+;base64,/, "");
+        const buffer = Buffer.from(cleanedBase64, "base64");
+        if (buffer.length === 0) {
+          res.status(400).json({ ok: false, error: "Uploaded image was empty." });
+          return;
+        }
+        if (buffer.length > 4 * 1024 * 1024) {
+          res.status(400).json({ ok: false, error: "Receipt photo is too large (max 4 MB)." });
+          return;
+        }
+        const rawMime = String(body.mimeType || "image/jpeg").trim().toLowerCase();
+        const mimeType = /^image\/(jpeg|jpg|png|webp|heic|heif)$/.test(rawMime)
+          ? rawMime === "image/jpg"
+            ? "image/jpeg"
+            : rawMime
+          : "image/jpeg";
+
+        const parser = new GeminiTransactionParser();
+        const receipt = await parser.scanReceiptItems({
+          image: { buffer, mimeType },
+          defaultInputCurrency: resolved.config.defaultInputCurrency || baseCur,
+          todayYmd: todaySingaporeYmd(),
+        });
+
+        let fx: { rate: number; source: "same" | "custom" | "live"; from: string; to: string } | null =
+          null;
+        try {
+          fx = await resolveExchangeRate(receipt.currency, baseCur, resolved.config.customRates);
+        } catch {
+          fx = null;
+        }
+
+        res.status(200).json({ ok: true, receipt, fx });
+        return;
+      }
 
       if (action === "delete_entry") {
         const entryId = Number(body.entryId);
@@ -301,36 +354,35 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           res.status(400).json({ ok: false, error: "Description is required." });
           return;
         }
-        const amount = Number(body.amount);
-        if (!Number.isFinite(amount) || amount <= 0) {
-          res.status(400).json({ ok: false, error: "Amount must be a positive number." });
-          return;
-        }
         const paidBy = matchMember(String(body.paidBy ?? ""), group.members);
         const inCur = String(
-          body.currency || resolved.config.defaultInputCurrency || "CNY"
+          body.currency || resolved.config.defaultInputCurrency || baseCur
         ).toUpperCase();
+        const splitMode = (
+          ["equal", "percentage", "exact", "items"].includes(String(body.splitMode))
+            ? String(body.splitMode)
+            : "equal"
+        ) as MiniAppSplitMode;
 
         const fx = await resolveExchangeRate(inCur, baseCur, resolved.config.customRates);
-        const baseAmount =
-          inCur === baseCur
-            ? amount
-            : Number((amount * fx.rate).toFixed(decimalsForCurrency(baseCur)));
-
-        const rawSplit: string[] =
-          Array.isArray(body.splitAmong) && body.splitAmong.length > 0
-            ? body.splitAmong.map((m: unknown) => matchMember(String(m), group.members))
-            : [...group.members];
-        const participants = [...new Set(rawSplit)];
-        const weights = participants.map(() => 1);
-        const inParts = splitAmountExact(amount, weights, inCur);
-        const baseParts = splitAmountExact(baseAmount, weights, baseCur);
-
-        const sharesInput: Record<string, number> = {};
-        const sharesBase: Record<string, number> = {};
-        participants.forEach((m, i) => {
-          sharesInput[m] = inParts[i];
-          sharesBase[m] = baseParts[i];
+        const computed = computeSplitAllocations({
+          splitMode,
+          members: group.members,
+          inputCurrency: inCur,
+          baseCurrency: baseCur,
+          inputAmount: body.amount !== undefined ? Number(body.amount) : undefined,
+          exchangeRate: fx.rate,
+          splitAmong: Array.isArray(body.splitAmong) ? body.splitAmong : undefined,
+          percentages:
+            body.percentages && typeof body.percentages === "object" ? body.percentages : undefined,
+          exactAmounts:
+            body.exactAmounts && typeof body.exactAmounts === "object"
+              ? body.exactAmounts
+              : undefined,
+          items: Array.isArray(body.items) ? body.items : undefined,
+          taxAndService:
+            body.taxAndService !== undefined ? Number(body.taxAndService) : undefined,
+          discount: body.discount !== undefined ? Number(body.discount) : undefined,
         });
 
         const entryId = await tricount.createExpense({
@@ -338,11 +390,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           description,
           paidBy,
           inputCurrency: inCur,
-          inputAmount: amount,
-          baseAmount,
+          inputAmount: computed.inputAmount,
+          baseAmount: computed.baseAmount,
           exchangeRate: fx.rate,
-          sharesInput,
-          sharesBase,
+          sharesInput: computed.sharesInput,
+          sharesBase: computed.sharesBase,
+          ratios: computed.ratios,
           category: body.category ? String(body.category) : undefined,
           date: body.date ? String(body.date) : todaySingaporeYmd(),
         });

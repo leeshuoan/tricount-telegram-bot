@@ -1,12 +1,18 @@
 import { randomBytes } from "node:crypto";
 import {
   fetchLiveRate,
+  parseFxArgs,
   parseSetRateArgs,
   rateKey,
   resolveExchangeRate,
   roundRate,
 } from "./fx.js";
 import type { TransactionParser } from "./gemini.js";
+import {
+  computeTripStats,
+  formatTodayStatsHtml,
+  formatTripStatsHtml,
+} from "./stats.js";
 import type { Store } from "./store.js";
 import {
   escapeHtml,
@@ -427,6 +433,17 @@ export class TricountBot {
         case "summary":
           await this.cmdBalances(msg);
           break;
+        case "stats":
+        case "tripstats":
+          await this.cmdStats(msg);
+          break;
+        case "today":
+          await this.cmdToday(msg);
+          break;
+        case "fx":
+        case "convert":
+          await this.cmdFx(msg, args);
+          break;
         case "recent":
         case "list":
           await this.cmdRecent(msg, args);
@@ -554,11 +571,13 @@ export class TricountBot {
       `• <code>/setrate auto</code> — Reset to live FX rates`,
       `• <code>/setcurrency CNY</code> — Change default input currency`,
       ``,
-      `<b>Expense commands:</b>`,
+      `<b>Expense &amp; travel commands:</b>`,
       `• <code>/add hotpot 240</code> — Quick add (assumes you paid, splits equally among everyone, skips AI)`,
       `• <code>/add hotpot 240 except Joey</code> — Complex splits/payers automatically use AI`,
       `• Send a receipt photo with caption <code>/add</code> — defaults to you as payer, split equally among everyone`,
-      `• <code>/app</code> — Open the embedded Tricount UI inside Telegram`,
+      `• <code>/app</code> — Open the embedded Tricount UI (includes itemized receipt splitter, % &amp; exact splits)`,
+      `• <code>/fx 380</code> or <code>/fx 380 JPY</code> — Instant price converter using your chat's live or custom rate`,
+      `• <code>/stats</code> · <code>/today</code> — Trip spending stats, category breakdown &amp; today's spend`,
       `• <code>/reimburse Wei Khiang paid me 100 SGD</code>`,
       `• <code>/balances</code> — Balances &amp; settle-up transfers`,
       `• <code>/recent</code> — Recent transactions (with IDs)`,
@@ -924,6 +943,84 @@ export class TricountBot {
         `<b>Suggested settle-ups:</b>`,
         ...settleLines,
       ].join("\n"),
+      { replyToMessageId: msg.message_id, replyMarkup }
+    );
+  }
+
+  private async cmdFx(msg: TelegramMessage, args: string): Promise<void> {
+    const cfg = await this.deps.store.getChatConfig(msg.chat.id);
+    const defaultFrom = cfg.defaultInputCurrency || "CNY";
+    const baseTo = cfg.tricountCurrency || "SGD";
+    const parsed = parseFxArgs(args, defaultFrom, baseTo);
+
+    const resolved = await resolveExchangeRate(parsed.from, parsed.to, cfg.customRates);
+    const sourceLabel =
+      resolved.source === "custom"
+        ? "custom rate"
+        : resolved.source === "live"
+          ? "live FX"
+          : "same currency";
+    const inverse = resolved.rate > 0 ? roundRate(1 / resolved.rate) : 0;
+
+    if (parsed.mode === "convert" && parsed.amount !== undefined) {
+      const converted = parsed.amount * resolved.rate;
+      const lines = [
+        `💱 <b>${formatMoney(parsed.amount, parsed.from)} ${escapeHtml(parsed.from)} ≈ ${formatMoney(converted, parsed.to)} ${escapeHtml(parsed.to)}</b>`,
+        `• Rate: <code>1 ${escapeHtml(parsed.from)} = ${resolved.rate} ${escapeHtml(parsed.to)}</code> (${sourceLabel})`,
+      ];
+      if (parsed.from !== parsed.to && inverse > 0) {
+        lines.push(`• Inverse: <code>1 ${escapeHtml(parsed.to)} ≈ ${inverse} ${escapeHtml(parsed.from)}</code>`);
+      }
+      await this.deps.telegram.sendMessage(msg.chat.id, lines.join("\n"), {
+        replyToMessageId: msg.message_id,
+      });
+      return;
+    }
+
+    const steps =
+      decimalsForCurrency(parsed.from) === 0
+        ? [100, 500, 1000, 2000, 5000, 10000]
+        : [10, 50, 100, 200, 500, 1000];
+    const tableLines = steps.map(
+      (n) =>
+        `• <code>${formatMoney(n, parsed.from)} ${escapeHtml(parsed.from)}</code> = <b>${formatMoney(n * resolved.rate, parsed.to)} ${escapeHtml(parsed.to)}</b>`
+    );
+
+    await this.deps.telegram.sendMessage(
+      msg.chat.id,
+      [
+        `💱 <b>${escapeHtml(parsed.from)} → ${escapeHtml(parsed.to)}</b> (${sourceLabel})`,
+        `• <code>1 ${escapeHtml(parsed.from)} = ${resolved.rate} ${escapeHtml(parsed.to)}</code>` +
+          (parsed.from !== parsed.to && inverse > 0
+            ? ` · <code>1 ${escapeHtml(parsed.to)} ≈ ${inverse} ${escapeHtml(parsed.from)}</code>`
+            : ""),
+        ``,
+        ...tableLines,
+        ``,
+        `<i>Tip: try <code>/fx 380</code>, <code>/fx 380 JPY</code>, or <code>/fx 100 USD to EUR</code></i>`,
+      ].join("\n"),
+      { replyToMessageId: msg.message_id }
+    );
+  }
+
+  private async cmdStats(msg: TelegramMessage): Promise<void> {
+    const { group } = await this.requireLinkedGroup(msg.chat.id);
+    const stats = computeTripStats(group, todaySingaporeYmd());
+    const replyMarkup = await this.miniAppMarkupFor(msg);
+    await this.deps.telegram.sendMessage(
+      msg.chat.id,
+      formatTripStatsHtml(group, stats),
+      { replyToMessageId: msg.message_id, replyMarkup }
+    );
+  }
+
+  private async cmdToday(msg: TelegramMessage): Promise<void> {
+    const { group } = await this.requireLinkedGroup(msg.chat.id);
+    const stats = computeTripStats(group, todaySingaporeYmd());
+    const replyMarkup = await this.miniAppMarkupFor(msg);
+    await this.deps.telegram.sendMessage(
+      msg.chat.id,
+      formatTodayStatsHtml(group, stats),
       { replyToMessageId: msg.message_id, replyMarkup }
     );
   }

@@ -53,15 +53,18 @@ async function main() {
   console.log("Setting Telegram slash-command menu...");
   await tg("setMyCommands", {
     commands: [
-      { command: "app", description: "Open the embedded Tricount UI inside Telegram" },
+      { command: "app", description: "Open the embedded Tricount UI & itemized receipt splitter" },
       { command: "add", description: "Log an expense or receipt photo (defaults to you + split all)" },
+      { command: "fx", description: "Instant price converter (e.g. /fx 380 or /fx 380 JPY)" },
+      { command: "stats", description: "Trip spending stats, categories & top payers" },
+      { command: "today", description: "Today's expenses & per-person spend" },
       { command: "reimburse", description: "Record a reimbursement between members" },
       { command: "balances", description: "View balances and settle-up transfers" },
       { command: "recent", description: "Show recent transactions and IDs" },
       { command: "delete", description: "Delete a transaction by ID" },
       { command: "settricount", description: "Link a Tricount invite URL to this chat" },
       { command: "setrate", description: "Set a custom FX rate (or 'auto' for live FX)" },
-      { command: "setcurrency", description: "Set default input currency (default: CNY)" },
+      { command: "setcurrency", description: "Set default input currency (e.g. CNY, JPY, EUR)" },
       { command: "iam", description: "Link your Telegram user to a Tricount member" },
       { command: "map", description: "Map @handles to Tricount members (one or all at once)" },
       { command: "help", description: "Show current settings and commands" },

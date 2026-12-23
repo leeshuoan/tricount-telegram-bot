@@ -1013,6 +1013,303 @@ describe("/map batch mapping & group co-membership authorization", () => {
   });
 });
 
+import { parseFxArgs } from "../src/fx.js";
+import { computeSplitAllocations } from "../src/split.js";
+import {
+  computeTripStats,
+  formatTodayStatsHtml,
+  formatTripStatsHtml,
+} from "../src/stats.js";
 
+describe("Language-agnostic /fx converter, /stats & /today, and 4-mode split engine", () => {
+  it("parses /fx arguments flexibly across currencies, symbols, and pairs", () => {
+    expect(parseFxArgs("", "CNY", "SGD")).toEqual({ mode: "table", from: "CNY", to: "SGD" });
+    expect(parseFxArgs("380", "CNY", "SGD")).toEqual({
+      mode: "convert",
+      amount: 380,
+      from: "CNY",
+      to: "SGD",
+    });
+    expect(parseFxArgs("3,500 JPY", "CNY", "SGD")).toEqual({
+      mode: "convert",
+      amount: 3500,
+      from: "JPY",
+      to: "SGD",
+    });
+    expect(parseFxArgs("€45.50", "JPY", "SGD")).toEqual({
+      mode: "convert",
+      amount: 45.5,
+      from: "EUR",
+      to: "SGD",
+    });
+    // Smart flip when typing base currency explicitly
+    expect(parseFxArgs("50 SGD", "CNY", "SGD")).toEqual({
+      mode: "convert",
+      amount: 50,
+      from: "SGD",
+      to: "CNY",
+    });
+    expect(parseFxArgs("100 USD to EUR", "CNY", "SGD")).toEqual({
+      mode: "convert",
+      amount: 100,
+      from: "USD",
+      to: "EUR",
+    });
+    expect(parseFxArgs("JPY", "CNY", "SGD")).toEqual({
+      mode: "table",
+      from: "JPY",
+      to: "SGD",
+    });
+  });
 
+  it("computes trip spending stats excluding reimbursements and ranks categories & payers", () => {
+    const group: TricountGroup = {
+      key: "tStatsKey1234",
+      id: 7,
+      title: "Tokyo Trip",
+      description: null,
+      currency: "SGD",
+      members: ["Shuoan", "Keith", "Joey"],
+      memberUuids: { Shuoan: "u1", Keith: "u2", Joey: "u3" },
+      entries: [
+        {
+          id: 1,
+          description: "Ramen dinner",
+          date: "2026-12-20",
+          paidBy: "Shuoan",
+          amount: 4500,
+          currency: "JPY",
+          amountRegistry: 45,
+          registryCurrency: "SGD",
+          exchangeRate: 0.01,
+          type: "NORMAL",
+          category: "FOOD_AND_DRINK",
+          allocations: [
+            { member: "Shuoan", amount: 15, currency: "SGD" },
+            { member: "Keith", amount: 15, currency: "SGD" },
+            { member: "Joey", amount: 15, currency: "SGD" },
+          ],
+        },
+        {
+          id: 2,
+          description: "Shinkansen",
+          date: "2026-12-22",
+          paidBy: "Keith",
+          amount: 180,
+          currency: "SGD",
+          amountRegistry: 180,
+          registryCurrency: "SGD",
+          exchangeRate: 1,
+          type: "NORMAL",
+          category: "TRANSPORT",
+          allocations: [
+            { member: "Shuoan", amount: 60, currency: "SGD" },
+            { member: "Keith", amount: 60, currency: "SGD" },
+            { member: "Joey", amount: 60, currency: "SGD" },
+          ],
+        },
+        {
+          id: 3,
+          description: "Reimbursement",
+          date: "2026-12-22",
+          paidBy: "Joey",
+          amount: 50,
+          currency: "SGD",
+          amountRegistry: 50,
+          registryCurrency: "SGD",
+          exchangeRate: 1,
+          type: "BALANCE",
+          category: "OTHER",
+          allocations: [{ member: "Keith", amount: 50, currency: "SGD" }],
+        },
+      ],
+    };
 
+    const stats = computeTripStats(group, "2026-12-22");
+    expect(stats.totalSpent).toBe(225);
+    expect(stats.expenseCount).toBe(2);
+    expect(stats.reimbursementCount).toBe(1);
+    expect(stats.spanDays).toBe(3); // Dec 20 -> Dec 22 inclusive
+    expect(stats.activeDays).toBe(2);
+    expect(stats.avgPerDay).toBe(75);
+    expect(stats.avgPerPersonPerDay).toBe(25);
+    expect(stats.todaySpent).toBe(180);
+    expect(stats.todayCount).toBe(1);
+    expect(stats.categories[0].category).toBe("TRANSPORT");
+    expect(stats.categories[0].percent).toBe(80);
+    expect(stats.members[0].member).toBe("Keith");
+    expect(stats.members[0].paid).toBe(180);
+
+    const statsHtml = formatTripStatsHtml(group, stats);
+    expect(statsHtml).toContain("SGD 225.00");
+    expect(statsHtml).toContain("Transport");
+    expect(statsHtml).toContain("🥇 <b>Keith</b>");
+
+    const todayHtml = formatTodayStatsHtml(group, stats);
+    expect(todayHtml).toContain("SGD 180.00");
+    expect(todayHtml).toContain("Shinkansen");
+  });
+
+  it("computes equal, percentage, exact, and itemized receipt splits with tax & discount proration", () => {
+    const members = ["Shuoan", "Keith", "Joey"];
+
+    // 1. Percentage split
+    const pct = computeSplitAllocations({
+      splitMode: "percentage",
+      members,
+      inputCurrency: "CNY",
+      baseCurrency: "SGD",
+      inputAmount: 1000,
+      exchangeRate: 0.2,
+      percentages: { Shuoan: 50, Keith: 30, Joey: 20 },
+    });
+    expect(pct.sharesInput).toEqual({ Shuoan: 500, Keith: 300, Joey: 200 });
+    expect(pct.sharesBase).toEqual({ Shuoan: 100, Keith: 60, Joey: 40 });
+
+    expect(() =>
+      computeSplitAllocations({
+        splitMode: "percentage",
+        members,
+        inputCurrency: "CNY",
+        baseCurrency: "SGD",
+        inputAmount: 100,
+        exchangeRate: 0.2,
+        percentages: { Shuoan: 50, Keith: 30 },
+      })
+    ).toThrow(/100%/);
+
+    // 2. Exact split
+    const exact = computeSplitAllocations({
+      splitMode: "exact",
+      members,
+      inputCurrency: "EUR",
+      baseCurrency: "SGD",
+      inputAmount: 100,
+      exchangeRate: 1.45,
+      exactAmounts: { Shuoan: 40, Keith: 60 },
+    });
+    expect(exact.sharesInput).toEqual({ Shuoan: 40, Keith: 60 });
+    expect(exact.sharesBase).toEqual({ Shuoan: 58, Keith: 87 });
+
+    // 3. Itemized "who ate what" split with tax/service charge + discount in JPY -> SGD
+    const itemized = computeSplitAllocations({
+      splitMode: "items",
+      members,
+      inputCurrency: "JPY",
+      baseCurrency: "SGD",
+      exchangeRate: 0.01,
+      items: [
+        { name: "Ramen", amount: 1000, participants: ["Shuoan"] },
+        { name: "Sushi", amount: 1400, participants: ["Keith"] },
+        { name: "Shared Gyoza", amount: 600, participants: ["Shuoan", "Keith"] },
+      ],
+      taxAndService: 600,
+      discount: 300,
+    });
+    expect(itemized.inputAmount).toBe(3300);
+    expect(itemized.baseAmount).toBe(33);
+    expect(itemized.sharesInput).toEqual({ Shuoan: 1430, Keith: 1870 });
+    expect(itemized.sharesBase).toEqual({ Shuoan: 14.3, Keith: 18.7 });
+  });
+
+  it("handles /fx, /stats, and /today commands end-to-end in TricountBot", async () => {
+    const origHandles = process.env.TELEGRAM_ALLOWED_HANDLES;
+    process.env.TELEGRAM_ALLOWED_HANDLES = "@leeshuoan";
+
+    try {
+      const store = createMemoryStore();
+      await store.saveChatConfig(42, {
+        tricountKey: "tStatsBot12345",
+        tricountTitle: "Seoul Trip",
+        tricountCurrency: "SGD",
+        defaultInputCurrency: "KRW",
+        customRates: { "KRW->SGD": 0.001 },
+        memberMap: { "42": "Shuoan" },
+      });
+
+      const { api, sent } = makeMockTelegram();
+      const mockTricount = {
+        getTricount: async () => ({
+          key: "tStatsBot12345",
+          id: 9,
+          title: "Seoul Trip",
+          description: null,
+          currency: "SGD",
+          members: ["Shuoan", "Keith"],
+          memberUuids: { Shuoan: "u1", Keith: "u2" },
+          entries: [
+            {
+              id: 10,
+              description: "KBBQ",
+              date: "2026-12-23",
+              paidBy: "Shuoan",
+              amount: 80000,
+              currency: "KRW",
+              amountRegistry: 80,
+              registryCurrency: "SGD",
+              exchangeRate: 0.001,
+              type: "NORMAL",
+              category: "FOOD_AND_DRINK",
+              allocations: [
+                { member: "Shuoan", amount: 40, currency: "SGD" },
+                { member: "Keith", amount: 40, currency: "SGD" },
+              ],
+            },
+          ],
+        }),
+      } as unknown as TricountClient;
+
+      const bot = new TricountBot({
+        telegram: api,
+        tricount: mockTricount,
+        parser: { parse: async () => { throw new Error("AI should not be called"); } },
+        store,
+      });
+
+      // /fx 38000 uses custom KRW->SGD rate (0 AI calls)
+      await bot.handleUpdate({
+        update_id: 201,
+        message: {
+          message_id: 1,
+          chat: { id: 42, type: "private" },
+          from: { id: 42, first_name: "Shuoan", username: "leeshuoan" },
+          date: 201,
+          text: "/fx 38000",
+        },
+      });
+      expect(sent[sent.length - 1].text).toContain("38000 KRW ≈ 38.00 SGD");
+      expect(sent[sent.length - 1].text).toContain("custom rate");
+
+      // /stats shows category breakdown & top cash fronter
+      await bot.handleUpdate({
+        update_id: 202,
+        message: {
+          message_id: 2,
+          chat: { id: 42, type: "private" },
+          from: { id: 42, first_name: "Shuoan", username: "leeshuoan" },
+          date: 202,
+          text: "/stats",
+        },
+      });
+      expect(sent[sent.length - 1].text).toContain("Trip Stats — Seoul Trip");
+      expect(sent[sent.length - 1].text).toContain("Food &amp; Drink");
+      expect(sent[sent.length - 1].text).toContain("🥇 <b>Shuoan</b>");
+
+      // /today shows today's spend or fallback cleanly
+      await bot.handleUpdate({
+        update_id: 203,
+        message: {
+          message_id: 3,
+          chat: { id: 42, type: "private" },
+          from: { id: 42, first_name: "Shuoan", username: "leeshuoan" },
+          date: 203,
+          text: "/today",
+        },
+      });
+      expect(sent[sent.length - 1].text).toContain("Today's Spend — Seoul Trip");
+    } finally {
+      if (origHandles === undefined) delete process.env.TELEGRAM_ALLOWED_HANDLES;
+      else process.env.TELEGRAM_ALLOWED_HANDLES = origHandles;
+    }
+  });
+});

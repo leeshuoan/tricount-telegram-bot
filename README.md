@@ -6,7 +6,8 @@ A free, serverless Telegram bot deployed on **Vercel Hobby** that logs expenses 
 - **Embedded Telegram Mini App UI:** Browse expenses (with `CNY` + `SGD` split breakdowns), visual member balance bars, 1-tap "Mark Paid" settle-ups, and a Quick Add form—all inside Telegram (`public/index.html` + `/api/tricount`), authenticated with signed Telegram `initData`.
 - **Defaults to `CNY` unless specified otherwise:** Automatically converts `CNY` (or any foreign currency) into your Tricount's base currency (e.g., `SGD`) and stores both `amount_local` (`CNY`), `amount` (`SGD`), and `exchange_rate` natively in Tricount.
 - **Custom exchange rates:** Run `/setrate 0.185` or `/setrate 1 SGD = 5.40 CNY` per chat—or `/setrate auto` to use live FX rates.
-- **One-tap receipt photo OCR:** Send a photo of a receipt (Chinese or English) with just `/add` as the caption—it automatically assumes **you paid** and **divides the total equally among everyone in the group** unless you specify otherwise.
+- **One-tap receipt photo OCR & itemized "Who Ate What" splitter:** Send any receipt photo (in any language) with `/add`, or scan bills inside `/app` to auto-translate every dish + price, tap who shared each item, prorate tax/service charge & discounts, and save straight to Tricount.
+- **Instant price converter (`/fx`) & trip spending stats (`/stats`, `/today`):** Convert any currency on the fly using your chat's live or custom FX rate, and view today's spend, daily averages, category breakdowns, and top cash fronters in chat or in `/app`.
 - **Strict env-only whitelist + group sharing:** Controlled via `TELEGRAM_ALLOWED_HANDLES` in Vercel env—allowed users work everywhere (DMs & groups), and anyone sharing a Telegram group with an allowed user can automatically use the bot and Mini App inside that group.
 - **Safe write previews & group auto-cleanup:** Always shows a preview with **`✅ Confirm`** / **`❌ Cancel`** buttons before writing or deleting anything. In group chats, both the user's command message and the bot's saved/cancelled message auto-delete 20 seconds later (make the bot a Group Admin with **Delete messages** permission so it can delete users' messages too).
 
@@ -16,13 +17,16 @@ A free, serverless Telegram bot deployed on **Vercel Hobby** that logs expenses 
 
 | Command | Description |
 | --- | --- |
-| `/app` *(or `/ui`)* | Open the embedded Tricount Mini App UI inside Telegram |
+| `/app` *(or `/ui`)* | Open the embedded Tricount Mini App (Expenses, Balances, **Stats**, & **+ Add** with Equal / % / Exact / **Items receipt scanner**) |
 | `/settricount <link>` | Link a Tricount invite URL (or key) to this Telegram chat |
 | `/iam <name>` | Link your Telegram account to your Tricount member name (so `"I paid"` and photo `/add` work) |
 | `/map [@user Name ...]` | Map one or all group members at once (multi-line, comma-separated, or reply to a message with `/map Name`) |
 | `/setrate <rate>` | Set a custom FX rate (e.g. `/setrate 0.185`, `/setrate 1 SGD = 5.40 CNY`, or `/setrate auto`) |
-| `/setcurrency <CODE>` | Change default input currency for this chat (defaults to `CNY`) |
+| `/setcurrency <CODE>` | Change default input currency for this chat (e.g. `CNY`, `JPY`, `KRW`, `EUR`) |
 | `/add [text]` | Quick add (`/add hotpot 240`, skips AI), natural language, or receipt photo with caption `/add` |
+| `/fx [amount] [CUR]` | Instant price converter (e.g. `/fx 380`, `/fx 380 JPY`, `/fx 100 USD to EUR`, or `/fx` for a reference table) |
+| `/stats` | Full trip spending stats: today's spend, avg/day, per person/day, category breakdown, and who's fronting the most cash |
+| `/today` | Today's logged expenses, total spend, and per-person average |
 | `/reimburse <text>` | Record a repayment between two members |
 | `/balances` | View group balances and suggested settle-up transfers |
 | `/recent [n]` | Show the latest transactions and their entry IDs |
